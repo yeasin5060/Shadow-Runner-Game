@@ -19,11 +19,13 @@ const DEFAULT_LEADERBOARD = [
 export const ACHIEVEMENTS_LIST = [
   { id: 'first_run', title: 'First Shadow Step', desc: 'Complete your first run', reward: 50, icon: 'Footprints' },
   { id: 'reach_500m', title: 'Shadow Apprentice', desc: 'Reach 500m in a single run', reward: 100, icon: 'Flame' },
-  { id: 'reach_1500m', title: 'Shadow Master', desc: 'Reach 1500m & conquer Level 4', reward: 300, icon: 'Crown' },
+  { id: 'reach_1500m', title: 'Shadow Master', desc: 'Reach 1500m & enter Level 4', reward: 300, icon: 'Crown' },
+  { id: 'reach_2500m', title: 'Eclipse Legend', desc: 'Reach 2500m & unlock Eclipse Nexus', reward: 500, icon: 'Crown' },
   { id: 'double_jumper', title: 'Sky Walker', desc: 'Perform 20 double jumps in one game', reward: 100, icon: 'Wind' },
-  { id: 'coin_hoarder', title: 'Golden Shadow', desc: 'Collect 100 coins in total', reward: 150, icon: 'Coins' },
+  { id: 'close_call', title: "Razor's Edge", desc: 'Trigger 5 stunt or close-call bonuses in one run', reward: 150, icon: 'Sparkles' },
+  { id: 'coin_hoarder', title: 'Golden Shadow', desc: 'Collect 100 orbs in total', reward: 150, icon: 'Coins' },
   { id: 'shield_savior', title: 'Iron Will', desc: 'Absorb a fatal hit using your Shield', reward: 120, icon: 'Shield' },
-  { id: 'speed_demon', title: 'Sonic Rift', desc: 'Use Speed Boost power-up 3 times', reward: 150, icon: 'Zap' },
+  { id: 'speed_demon', title: 'Sonic Rift', desc: 'Use Shadow Rush speed boost 3 times in one run', reward: 150, icon: 'Zap' },
 ];
 
 export const SKINS_DATA = [
@@ -61,6 +63,17 @@ export const SKINS_DATA = [
     badge: 'Infernal'
   },
   {
+    id: 'emerald',
+    name: 'Jade Viper',
+    desc: 'Bio-luminescent assassin forged in toxic emerald plasma.',
+    price: 750,
+    color: '#10b981',
+    glowColor: 'rgba(16, 185, 129, 0.85)',
+    trailColor: 'rgba(16, 185, 129, 0.45)',
+    accent: '#34d399',
+    badge: 'Venom'
+  },
+  {
     id: 'gold',
     name: 'Solar Sovereign',
     desc: 'Legendary shadow forged in pure solar gold and divine light.',
@@ -70,6 +83,17 @@ export const SKINS_DATA = [
     trailColor: 'rgba(234, 179, 8, 0.5)',
     accent: '#fde047',
     badge: 'Mythic'
+  },
+  {
+    id: 'eclipse',
+    name: 'Void Eclipse',
+    desc: 'Celestial grandmaster channeling pure astral magenta and white plasma.',
+    price: 1500,
+    color: '#ec4899',
+    glowColor: 'rgba(236, 72, 153, 0.9)',
+    trailColor: 'rgba(236, 72, 153, 0.5)',
+    accent: '#f9a8d4',
+    badge: 'Astral'
   }
 ];
 

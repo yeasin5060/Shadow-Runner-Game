@@ -51,18 +51,32 @@ export function GameHUD({
             </div>
           </div>
 
-          {/* Level Badge */}
-          <div className="glass-panel px-2 py-1.5 sm:px-3 sm:py-2 rounded-xl flex items-center gap-1.5 border border-cyan-500/30">
-            <span className="flex h-2 w-2 rounded-full bg-cyan-400 animate-ping"></span>
-            <div className="flex flex-col">
-              <span className="text-[8px] sm:text-[9px] font-bold text-cyan-300 uppercase tracking-wider">
+          {/* Level Badge + Next Level Progress */}
+          <div className="glass-panel px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl flex flex-col gap-1 border border-cyan-500/30 min-w-[78px] sm:min-w-[115px]">
+            <div className="flex items-center gap-1.5">
+              <span className="flex h-2 w-2 rounded-full bg-cyan-400 animate-ping"></span>
+              <span className="text-[9px] sm:text-[10px] font-bold text-cyan-300 uppercase tracking-wider">
                 Lv.{scoreData.level}
               </span>
-              <span className="text-[10px] font-semibold text-gray-200 hidden lg:inline">
+              <span className="text-[10px] font-semibold text-gray-200 hidden lg:inline truncate">
                 {scoreData.levelName}
               </span>
             </div>
+            <div className="w-full h-1 bg-white/10 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-cyan-400 to-purple-500 transition-all duration-150"
+                style={{ width: `${scoreData.levelProgress ?? 0}%` }}
+              />
+            </div>
           </div>
+
+          {/* Combo Badge */}
+          {scoreData.combo > 1 && (
+            <div className="glass-panel px-2 py-1 sm:px-3 sm:py-1.5 rounded-xl border border-cyan-400/60 flex items-center gap-1 shadow-cyan">
+              <span className="font-game font-black text-cyan-300 text-xs sm:text-sm">{scoreData.combo}X</span>
+              <span className="text-[9px] uppercase font-bold text-cyan-200 hidden sm:inline">Combo</span>
+            </div>
+          )}
 
           {/* Multiplier Badge */}
           {scoreData.multiplier > 1 && (

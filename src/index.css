@@ -46,20 +46,28 @@
   box-shadow: 0 0 25px rgba(0, 245, 255, 0.2), inset 0 0 15px rgba(168, 85, 247, 0.15);
 }
 
-.glow-cyan {
-  box-shadow: 0 0 20px rgba(6, 182, 212, 0.5), inset 0 0 10px rgba(6, 182, 212, 0.3);
+.glow-cyan,
+.shadow-cyan {
+  box-shadow: 0 0 20px rgba(6, 182, 212, 0.45), inset 0 0 10px rgba(6, 182, 212, 0.25);
 }
 
-.glow-purple {
-  box-shadow: 0 0 25px rgba(168, 85, 247, 0.5), inset 0 0 10px rgba(168, 85, 247, 0.3);
+.glow-purple,
+.shadow-purple {
+  box-shadow: 0 0 24px rgba(168, 85, 247, 0.45), inset 0 0 10px rgba(168, 85, 247, 0.25);
 }
 
-.glow-crimson {
-  box-shadow: 0 0 25px rgba(239, 68, 68, 0.6), inset 0 0 10px rgba(239, 68, 68, 0.3);
+.glow-crimson,
+.shadow-crimson {
+  box-shadow: 0 0 24px rgba(239, 68, 68, 0.55), inset 0 0 10px rgba(239, 68, 68, 0.25);
 }
 
-.glow-gold {
-  box-shadow: 0 0 25px rgba(234, 179, 8, 0.6), inset 0 0 10px rgba(234, 179, 8, 0.3);
+.glow-gold,
+.shadow-gold {
+  box-shadow: 0 0 24px rgba(234, 179, 8, 0.55), inset 0 0 10px rgba(234, 179, 8, 0.25);
+}
+
+.shadow-emerald {
+  box-shadow: 0 0 24px rgba(16, 185, 129, 0.5), inset 0 0 10px rgba(16, 185, 129, 0.25);
 }
 
 .text-glow-cyan {
@@ -117,4 +125,47 @@
 
 .animate-float {
   animation: floatAnim 3s ease-in-out infinite;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.2s ease-out forwards;
+}
+
+@keyframes scaleUp {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-scale-up {
+  animation: scaleUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes toastPop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -16px) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+.animate-toast-pop {
+  animation: toastPop 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }

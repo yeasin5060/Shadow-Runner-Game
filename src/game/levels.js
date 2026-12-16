@@ -58,7 +58,7 @@ export const LEVELS = [
     obstacleIntervalMax: 1300,
     coinSpawnChance: 0.8,
     powerupSpawnChance: 0.22,
-    allowedObstacles: ['crate', 'spikes', 'laser', 'drone'],
+    allowedObstacles: ['crate', 'spikes', 'laser', 'drone', 'blade'],
     bgTheme: {
       skyGradient: ['#120408', '#2d0912', '#440f1a'],
       mountainColor: '#20070e',
@@ -75,13 +75,13 @@ export const LEVELS = [
     name: 'Shadow Master',
     title: 'Abyssal Void',
     minDistance: 1500,
-    maxDistance: Infinity,
-    baseSpeed: 12.6,
-    obstacleIntervalMin: 680,
-    obstacleIntervalMax: 1100,
+    maxDistance: 2500,
+    baseSpeed: 12.2,
+    obstacleIntervalMin: 740,
+    obstacleIntervalMax: 1150,
     coinSpawnChance: 0.85,
-    powerupSpawnChance: 0.25,
-    allowedObstacles: ['stone', 'crate', 'spikes', 'laser', 'drone'],
+    powerupSpawnChance: 0.24,
+    allowedObstacles: ['stone', 'crate', 'spikes', 'laser', 'drone', 'blade'],
     bgTheme: {
       skyGradient: ['#080410', '#180728', '#2b0b42'],
       mountainColor: '#120420',
@@ -91,6 +91,29 @@ export const LEVELS = [
       moonColor: '#fde047',
       moonGlow: 'rgba(234, 179, 8, 0.5)',
       gridColor: 'rgba(234, 179, 8, 0.25)',
+    }
+  },
+  {
+    level: 5,
+    name: 'Eclipse Grandmaster',
+    title: 'Eclipse Nexus',
+    minDistance: 2500,
+    maxDistance: Infinity,
+    baseSpeed: 13.8,
+    obstacleIntervalMin: 640,
+    obstacleIntervalMax: 1020,
+    coinSpawnChance: 0.9,
+    powerupSpawnChance: 0.28,
+    allowedObstacles: ['crate', 'spikes', 'laser', 'drone', 'blade'],
+    bgTheme: {
+      skyGradient: ['#02100d', '#062620', '#0b3b32'],
+      mountainColor: '#041a15',
+      midgroundColor: '#092e26',
+      groundColor: '#041410',
+      groundAccent: '#10b981',
+      moonColor: '#6ee7b7',
+      moonGlow: 'rgba(16, 185, 129, 0.5)',
+      gridColor: 'rgba(16, 185, 129, 0.25)',
     }
   }
 ];
@@ -102,4 +125,12 @@ export function getLevelForDistance(distance) {
     }
   }
   return LEVELS[0];
+}
+
+export function getLevelProgress(distance) {
+  const lvl = getLevelForDistance(distance);
+  if (lvl.maxDistance === Infinity) return 100;
+  const span = lvl.maxDistance - lvl.minDistance;
+  if (span <= 0) return 100;
+  return Math.min(100, Math.max(0, Math.round(((distance - lvl.minDistance) / span) * 100)));
 }

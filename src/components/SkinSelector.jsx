@@ -1,7 +1,7 @@
 // Character Skin Selector and Shop for Shadow Runner
 
 import React from 'react';
-import { Shirt, Check, Lock, X, Coins, Sparkles } from 'lucide-react';
+import { Shirt, Check, Lock, X, Coins } from 'lucide-react';
 import { SKINS_DATA, storage } from '../utils/storage';
 import { sound } from '../game/audio';
 

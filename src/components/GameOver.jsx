@@ -1,6 +1,5 @@
 // Game Over Screen for Shadow Runner
 
-import React from 'react';
 import { RotateCcw, Home, Trophy, Coins, Flame, Shirt } from 'lucide-react';
 import { sound } from '../game/audio';
 
@@ -68,6 +67,20 @@ export function GameOver({
             </span>
           </div>
         </div>
+
+        {/* Stunts & Max Combo Row */}
+        {(scoreData.stuntsCount > 0 || scoreData.maxCombo > 0) && (
+          <div className="w-full grid grid-cols-2 gap-3 text-xs">
+            <div className="glass-panel py-2 px-3 rounded-xl flex items-center justify-between border border-cyan-500/20">
+              <span className="text-gray-400">Stunts</span>
+              <span className="font-game font-bold text-cyan-300">{scoreData.stuntsCount}</span>
+            </div>
+            <div className="glass-panel py-2 px-3 rounded-xl flex items-center justify-between border border-purple-500/20">
+              <span className="text-gray-400">Max Combo</span>
+              <span className="font-game font-bold text-purple-300">{scoreData.maxCombo}x</span>
+            </div>
+          </div>
+        )}
 
         {/* Best Score Banner */}
         <div className="w-full glass-panel py-2.5 px-4 rounded-xl flex items-center justify-between border border-white/10 text-xs sm:text-sm text-gray-300">

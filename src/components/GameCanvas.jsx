@@ -1,6 +1,6 @@
 // Canvas Viewport and Touch Gesture Controller for Shadow Runner
 
-import React, { useRef } from 'react';
+import { useRef } from 'react';
 
 export function GameCanvas({
   canvasRef,
@@ -11,6 +11,7 @@ export function GameCanvas({
 }) {
   const touchStartRef = useRef({ x: 0, y: 0, time: 0 });
   const isTouchDeviceRef = useRef(false);
+  const slideTimerRef = useRef(null);
 
   // Screen click handler for desktop mouse (ignores synthetic touch-generated mousedowns)
   const handleMouseDown = (e) => {
@@ -37,12 +38,16 @@ export function GameCanvas({
     const dx = touch.clientX - touchStartRef.current.x;
     const dy = touch.clientY - touchStartRef.current.y;
 
-    // Swipe Down -> Slide
+    // Swipe Down -> Slide (or Air-Slam)
     if (dy > 35 && Math.abs(dy) > Math.abs(dx)) {
+      if (slideTimerRef.current) {
+        clearTimeout(slideTimerRef.current);
+      }
       onSlide?.();
-      setTimeout(() => {
+      slideTimerRef.current = setTimeout(() => {
         onStopSlide?.();
-      }, 500);
+        slideTimerRef.current = null;
+      }, 550);
       return;
     }
 

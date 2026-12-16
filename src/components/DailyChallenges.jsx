@@ -1,7 +1,7 @@
 // Daily Challenge Modal for Shadow Runner
 
 import React from 'react';
-import { Calendar, CheckCircle2, Gift, X, Sparkles, Coins } from 'lucide-react';
+import { Calendar, CheckCircle2, Gift, X, Coins } from 'lucide-react';
 import { storage } from '../utils/storage';
 import { sound } from '../game/audio';
 

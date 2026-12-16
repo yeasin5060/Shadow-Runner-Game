@@ -1,6 +1,5 @@
-import React from 'react';
 import { Play, Shirt, Calendar, Trophy, Award, Settings as SettingsIcon, Coins, Sparkles, RotateCw } from 'lucide-react';
-import { storage } from '../utils/storage';
+import { storage, SKINS_DATA } from '../utils/storage';
 import { sound } from '../game/audio';
 
 export function MainMenu({
@@ -10,13 +9,17 @@ export function MainMenu({
   onOpenAchievements,
   onOpenLeaderboard,
   onOpenSettings,
-  isPortrait,
+  selectedSkin,
+  modalState,
   onRotate,
 }) {
-  const [bestScore] = React.useState(storage.getBestScore());
-  const [totalCoins] = React.useState(storage.getTotalCoins());
-  const [daily] = React.useState(storage.getDailyChallenge());
+  const bestScore = storage.getBestScore();
+  const totalCoins = storage.getTotalCoins();
+  const daily = storage.getDailyChallenge();
   const hasDailyReward = daily.completed && !daily.claimed;
+  const activeSkin = SKINS_DATA.find((s) => s.id === selectedSkin) || SKINS_DATA[0];
+  // Re-read storage cleanly whenever modalState closes/changes
+  void modalState;
 
   return (
     <div className="absolute inset-0 z-20 flex flex-col justify-between p-3 sm:p-6 md:p-10 select-none pointer-events-auto overflow-y-auto pb-[max(12px,env(safe-area-inset-bottom))]">
@@ -30,8 +33,16 @@ export function MainMenu({
             </div>
           </div>
           <div>
-            <span className="text-[9px] sm:text-[10px] font-bold text-purple-400 tracking-widest uppercase">Version 1.0</span>
-            <div className="text-[11px] sm:text-xs font-semibold text-gray-300">Shadow Protocol</div>
+            <span className="text-[9px] sm:text-[10px] font-bold text-cyan-400 tracking-widest uppercase">Version 2.0</span>
+            <div className="text-[11px] sm:text-xs font-semibold text-gray-300 flex items-center gap-1.5">
+              <span>Shadow Protocol</span>
+              <span
+                className="hidden sm:inline-block px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider text-black"
+                style={{ backgroundColor: activeSkin.accent }}
+              >
+                {activeSkin.name}
+              </span>
+            </div>
           </div>
         </div>
 

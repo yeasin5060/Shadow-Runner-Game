@@ -1,18 +1,18 @@
 // Obstacle and Coin spawning & rendering for Shadow Runner
 
-import { sound } from './audio';
-
 export class Coin {
-  constructor(x, y) {
+  constructor(x, y, value = 1) {
     this.x = x;
     this.y = y;
-    this.radius = 11;
+    this.value = value; // 1 = standard orb, 5 = astral golden orb
+    this.radius = value > 1 ? 13 : 11;
     this.animTimer = Math.random() * Math.PI * 2;
     this.collected = false;
   }
 
   update(dt, gameSpeed, player, magnetActive) {
-    this.x -= gameSpeed;
+    const frameScale = dt * 60;
+    this.x -= gameSpeed * frameScale;
     this.animTimer += dt * 5;
 
     // Magnet power-up attraction
@@ -23,9 +23,9 @@ export class Coin {
       const dy = playerCenterY - this.y;
       const dist = Math.hypot(dx, dy);
 
-      if (dist < 280) {
+      if (dist > 0.1 && dist < 310) {
         // Accelerate towards player
-        const pullSpeed = 16 * (1 - dist / 350) + 6;
+        const pullSpeed = (16 * (1 - dist / 360) + 6) * frameScale;
         this.x += (dx / dist) * pullSpeed;
         this.y += (dy / dist) * pullSpeed;
       }
@@ -38,6 +38,31 @@ export class Coin {
     const floatY = this.y + Math.sin(this.animTimer) * 3;
     const pulse = Math.abs(Math.sin(this.animTimer));
     const currentRadius = this.radius * (0.85 + pulse * 0.15);
+
+    if (this.value > 1) {
+      // Rare Astral +5 Orb (Cyan-Magenta Halo)
+      ctx.beginPath();
+      ctx.arc(this.x, floatY, currentRadius + 5, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0, 245, 255, 0.25)';
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(this.x, floatY, currentRadius, 0, Math.PI * 2);
+      ctx.fillStyle = '#06b6d4';
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(this.x, floatY, currentRadius * 0.68, 0, Math.PI * 2);
+      ctx.fillStyle = '#cffafe';
+      ctx.fill();
+
+      ctx.fillStyle = '#083344';
+      ctx.font = 'bold 10px "Orbitron", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('5', this.x, floatY + 0.5);
+      return;
+    }
 
     // Outer soft glow halo (hardware-accelerated, 0ms blur cost)
     ctx.beginPath();
@@ -109,6 +134,11 @@ export class Obstacle {
         this.y = groundY - 110;
         this.baseY = this.y;
         break;
+      case 'blade':
+        this.width = 48;
+        this.height = 46;
+        this.y = groundY - this.height;
+        break;
       default:
         this.width = 44;
         this.height = 40;
@@ -117,7 +147,7 @@ export class Obstacle {
   }
 
   update(dt, gameSpeed) {
-    this.x -= gameSpeed;
+    this.x -= gameSpeed * dt * 60;
     this.animTimer += dt;
 
     if (this.type === 'drone') {
@@ -301,6 +331,57 @@ export class Obstacle {
         ctx.stroke();
         break;
       }
+
+      case 'blade': {
+        // Spinning Cyber Shuriken Saw Blade mounted on ground track
+        const cx = ox + ow / 2;
+        const cy = oy + oh / 2 + 2;
+        const radius = 21;
+
+        // Ground emitter rail
+        ctx.fillStyle = '#111827';
+        ctx.fillRect(ox + 4, oy + oh - 6, ow - 8, 6);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(ox + 10, oy + oh - 4, ow - 20, 2);
+
+        // Rotating saw disc
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(-this.animTimer * 10);
+
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        const teeth = 8;
+        for (let i = 0; i < teeth; i++) {
+          const angle = (i * Math.PI * 2) / teeth;
+          const nextAngle = ((i + 0.5) * Math.PI * 2) / teeth;
+          const outerX = Math.cos(angle) * (radius + 4);
+          const outerY = Math.sin(angle) * (radius + 4);
+          const innerX = Math.cos(nextAngle) * (radius - 5);
+          const innerY = Math.sin(nextAngle) * (radius - 5);
+          if (i === 0) ctx.moveTo(outerX, outerY);
+          else ctx.lineTo(outerX, outerY);
+          ctx.lineTo(innerX, innerY);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Inner glowing energy hub
+        ctx.fillStyle = '#fb7185';
+        ctx.beginPath();
+        ctx.arc(0, 0, 7, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, 0, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        break;
+      }
     }
 
     ctx.restore();
@@ -323,27 +404,31 @@ export class ObstacleManager {
   constructor() {
     this.obstacles = [];
     this.coins = [];
-    this.lastSpawnTime = 0;
-    this.nextSpawnInterval = 1600;
+    this.spawnTimerMs = 0;
+    this.nextSpawnInterval = 1350;
+    this.spawnsSincePowerup = 0;
   }
 
   reset() {
     this.obstacles = [];
     this.coins = [];
-    this.lastSpawnTime = 0;
-    this.nextSpawnInterval = 1600;
+    this.spawnTimerMs = 0;
+    this.nextSpawnInterval = 1350;
+    this.spawnsSincePowerup = 0;
   }
 
-  update(dt, currentTime, gameSpeed, currentLevel, groundY, player, magnetActive) {
-    // Spawn Obstacles & Coins based on level
-    if (currentTime - this.lastSpawnTime >= this.nextSpawnInterval) {
-      this.lastSpawnTime = currentTime;
+  update(dt, gameSpeed, currentLevel, groundY, player, magnetActive, powerupManager) {
+    // Accumulate elapsed play time (pauses cleanly when game pauses)
+    this.spawnTimerMs += dt * 1000;
+
+    if (this.spawnTimerMs >= this.nextSpawnInterval) {
+      this.spawnTimerMs = 0;
       this.nextSpawnInterval =
         currentLevel.obstacleIntervalMin +
         Math.random() * (currentLevel.obstacleIntervalMax - currentLevel.obstacleIntervalMin);
 
-      const spawnX = Math.max(player.canvasWidth + 40, player.x + 550);
-      this.spawnObstaclePattern(spawnX, groundY, currentLevel);
+      const spawnX = Math.max(player.canvasWidth + 50, player.x + 580);
+      this.spawnObstaclePattern(spawnX, groundY, currentLevel, powerupManager);
     }
 
     // Update Obstacles
@@ -351,7 +436,7 @@ export class ObstacleManager {
       const obs = this.obstacles[i];
       obs.update(dt, gameSpeed);
 
-      if (obs.x + obs.width < -50) {
+      if (obs.x + obs.width < -60) {
         this.obstacles.splice(i, 1);
       }
     }
@@ -361,32 +446,48 @@ export class ObstacleManager {
       const coin = this.coins[i];
       coin.update(dt, gameSpeed, player, magnetActive);
 
-      if (coin.x + coin.radius < -50 || coin.collected) {
+      if (coin.x + coin.radius < -60 || coin.collected) {
         this.coins.splice(i, 1);
       }
     }
   }
 
-  spawnObstaclePattern(spawnX, groundY, currentLevel) {
+  spawnObstaclePattern(spawnX, groundY, currentLevel, powerupManager) {
     const allowed = currentLevel.allowedObstacles;
     const type = allowed[Math.floor(Math.random() * allowed.length)];
 
     const obstacle = new Obstacle(spawnX, groundY, type);
     this.obstacles.push(obstacle);
+    this.spawnsSincePowerup++;
 
-    // Spawn coin arc or trail
+    // Spawn coin arc or trail (including occasional +5 Astral Orbs at apex!)
     if (Math.random() < currentLevel.coinSpawnChance) {
       if (type === 'drone') {
-        // Low trail under drone or high arc over drone
+        const goHigh = Math.random() < 0.35;
         for (let i = 0; i < 3; i++) {
-          this.coins.push(new Coin(spawnX + i * 36, groundY - 25));
+          const y = goHigh ? groundY - 172 : groundY - 24;
+          const val = goHigh && i === 1 ? 5 : 1;
+          this.coins.push(new Coin(spawnX - 10 + i * 38, y, val));
         }
       } else {
-        // High arc over ground obstacle
         for (let i = 0; i < 4; i++) {
           const arcOffset = Math.sin((i / 3) * Math.PI) * 70;
-          this.coins.push(new Coin(spawnX - 20 + i * 35, groundY - obstacle.height - 40 - arcOffset));
+          const val = i === 1 && Math.random() < 0.22 ? 5 : 1;
+          this.coins.push(new Coin(spawnX - 20 + i * 35, groundY - obstacle.height - 42 - arcOffset, val));
         }
+      }
+    }
+
+    // Spawn Power-up safely between obstacles (respecting level chance + pity threshold)
+    if (powerupManager) {
+      const shouldSpawnPowerup =
+        this.spawnsSincePowerup >= 7 ||
+        (this.spawnsSincePowerup >= 3 && Math.random() < currentLevel.powerupSpawnChance);
+
+      if (shouldSpawnPowerup) {
+        this.spawnsSincePowerup = 0;
+        const safePowerupX = spawnX + 210;
+        powerupManager.spawnRandom(safePowerupX, groundY);
       }
     }
   }

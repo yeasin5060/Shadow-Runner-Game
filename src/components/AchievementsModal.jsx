@@ -1,7 +1,7 @@
 // Achievements Modal for Shadow Runner
 
 import React from 'react';
-import { Trophy, CheckCircle2, Lock, X, Coins, Footprints, Flame, Crown, Wind, Shield, Zap } from 'lucide-react';
+import { Trophy, CheckCircle2, Lock, X, Coins, Footprints, Flame, Crown, Wind, Shield, Zap, Sparkles } from 'lucide-react';
 import { ACHIEVEMENTS_LIST, storage } from '../utils/storage';
 
 const ICON_MAP = {
@@ -12,10 +12,11 @@ const ICON_MAP = {
   Coins,
   Shield,
   Zap,
+  Sparkles,
 };
 
 export function AchievementsModal({ onClose }) {
-  const [unlockedMap, setUnlockedMap] = React.useState(storage.getAchievements());
+  const [unlockedMap] = React.useState(storage.getAchievements());
   const unlockedCount = Object.keys(unlockedMap).length;
 
   return (

@@ -18,6 +18,8 @@ export function handleCollisions({
   particleSystem,
   onGameOver,
   onCoinCollected,
+  onPowerupCollected,
+  onStunt,
   onShieldSaved,
 }) {
   const playerBox = player.getHitbox();
@@ -29,11 +31,21 @@ export function handleCollisions({
     const coinBox = coin.getHitbox();
     if (checkAABB(playerBox, coinBox)) {
       coin.collected = true;
-      sound.playCoin();
-      if (particleSystem) {
-        particleSystem.addCoinCollect(coin.x, coin.y, '+1');
+      const value = coin.value || 1;
+      if (value > 1) {
+        sound.playGoldenCoin();
+      } else {
+        sound.playCoin();
       }
-      onCoinCollected?.();
+      if (particleSystem) {
+        particleSystem.addCoinCollect(
+          coin.x,
+          coin.y,
+          value > 1 ? `+${value} ASTRAL` : '+1',
+          value > 1 ? '#22d3ee' : '#fbbf24'
+        );
+      }
+      onCoinCollected?.(value);
     }
   }
 
@@ -42,21 +54,17 @@ export function handleCollisions({
     if (token.collected) continue;
     const tokenBox = token.getHitbox();
     if (checkAABB(playerBox, tokenBox)) {
-      powerupManager.collect(token, particleSystem);
+      const powerId = powerupManager.collect(token, particleSystem);
+      onPowerupCollected?.(powerId);
     }
   }
 
-  // 3. Obstacle collisions
-  if (player.invulnerableTimer > 0) {
-    // Currently invulnerable (e.g. just broke shield)
-    return;
-  }
-
+  // 3. Obstacle collisions & Stunt / Near-Miss detection
   for (let i = obstacleManager.obstacles.length - 1; i >= 0; i--) {
     const obstacle = obstacleManager.obstacles[i];
     const obsBox = obstacle.getHitbox();
 
-    if (checkAABB(playerBox, obsBox)) {
+    if (player.invulnerableTimer <= 0 && checkAABB(playerBox, obsBox)) {
       // Case A: Speed Boost active -> Smash obstacle!
       if (activePowers.speedBoost) {
         obstacleManager.obstacles.splice(i, 1);
@@ -64,6 +72,7 @@ export function handleCollisions({
         if (particleSystem) {
           particleSystem.addExplosion(obstacle.x + obstacle.width / 2, obstacle.y + obstacle.height / 2, '#00f5ff');
         }
+        onStunt?.('SMASH', 20, obstacle.x + obstacle.width / 2, obstacle.y);
         continue;
       }
 
@@ -87,6 +96,21 @@ export function handleCollisions({
       }
       onGameOver?.();
       return;
+    }
+
+    // Check clean obstacle pass for Stunt / Close-Call bonus
+    if (!obstacle.passed && obstacle.x + obstacle.width < player.x) {
+      obstacle.passed = true;
+      if (player.isFlipping) {
+        sound.playStunt();
+        onStunt?.('ACROBAT', 25, player.x + player.width / 2, player.y - 12);
+      } else if (obstacle.type === 'drone' && player.isSliding) {
+        sound.playStunt();
+        onStunt?.('LOW SLIDE', 20, player.x + player.width / 2, player.y - 10);
+      } else if (!player.isGrounded && playerBox.y + playerBox.height >= obsBox.y - 26 && playerBox.y + playerBox.height <= obsBox.y + 8) {
+        sound.playStunt();
+        onStunt?.('CLOSE CALL', 15, player.x + player.width / 2, player.y - 10);
+      }
     }
   }
 }

@@ -5,6 +5,11 @@ export class ParticleSystem {
     this.particles = [];
     this.floatingTexts = [];
     this.shockwaves = [];
+    this.quality = 'high';
+  }
+
+  setQuality(quality) {
+    this.quality = quality === 'low' ? 'low' : 'high';
   }
 
   reset() {
@@ -15,7 +20,9 @@ export class ParticleSystem {
 
   // Running footstep dust
   addFootstepDust(x, y, color = '#6b7280') {
-    if (this.particles.length > 50) return;
+    const cap = this.quality === 'low' ? 18 : 65;
+    if (this.particles.length > cap) return;
+    if (this.quality === 'low' && Math.random() < 0.5) return;
     this.particles.push({
       x: x + (Math.random() * 6 - 3),
       y: y - 2,
@@ -78,19 +85,20 @@ export class ParticleSystem {
   }
 
   // Coin collect sparkles and floating score text
-  addCoinCollect(x, y, text = '+1') {
+  addCoinCollect(x, y, text = '+1', color = '#fbbf24') {
     this.floatingTexts.push({
       x,
       y,
       text,
-      color: '#fbbf24',
+      color,
       alpha: 1,
       vy: -1.8,
-      life: 0.6,
-      maxLife: 0.6,
+      life: 0.65,
+      maxLife: 0.65,
     });
 
-    for (let i = 0; i < 5; i++) {
+    const count = this.quality === 'low' ? 2 : 6;
+    for (let i = 0; i < count; i++) {
       const angle = Math.random() * Math.PI * 2;
       const speed = 2 + Math.random() * 3;
       this.particles.push({
@@ -99,10 +107,53 @@ export class ParticleSystem {
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed,
         size: 2 + Math.random() * 2.5,
-        color: Math.random() > 0.5 ? '#fbbf24' : '#fef08a',
+        color: Math.random() > 0.4 ? color : '#fef08a',
         alpha: 1,
         life: 0.3,
         maxLife: 0.3,
+      });
+    }
+  }
+
+  // Stunt / Near-Miss / Combo floating callout
+  addStuntText(x, y, text, color = '#22d3ee') {
+    this.floatingTexts.push({
+      x,
+      y,
+      text,
+      color,
+      alpha: 1,
+      vy: -2.2,
+      life: 0.85,
+      maxLife: 0.85,
+    });
+  }
+
+  // Air-dive ground slam shockwave
+  addSlamWave(x, y, color = '#00f5ff') {
+    this.shockwaves.push({
+      x,
+      y,
+      radius: 8,
+      maxRadius: 48,
+      color,
+      alpha: 1,
+      lineWidth: 3.5,
+    });
+
+    const count = this.quality === 'low' ? 4 : 10;
+    for (let i = 0; i < count; i++) {
+      const dir = i % 2 === 0 ? 1 : -1;
+      this.particles.push({
+        x,
+        y: y - 2,
+        vx: dir * (2 + Math.random() * 4),
+        vy: -1.5 - Math.random() * 2.5,
+        size: 2.5 + Math.random() * 2,
+        color,
+        alpha: 0.9,
+        life: 0.32,
+        maxLife: 0.32,
       });
     }
   }
@@ -184,9 +235,12 @@ export class ParticleSystem {
   }
 
   update(dt) {
+    const frameScale = dt * 60;
+
     // Cap particle count
-    if (this.particles.length > 60) {
-      this.particles.splice(0, this.particles.length - 60);
+    const maxCap = this.quality === 'low' ? 30 : 75;
+    if (this.particles.length > maxCap) {
+      this.particles.splice(0, this.particles.length - maxCap);
     }
 
     // Update particles
@@ -197,8 +251,8 @@ export class ParticleSystem {
         this.particles.splice(i, 1);
         continue;
       }
-      p.x += p.vx;
-      p.y += p.vy;
+      p.x += p.vx * frameScale;
+      p.y += p.vy * frameScale;
       p.alpha = Math.max(0, p.life / p.maxLife);
     }
 
@@ -210,7 +264,7 @@ export class ParticleSystem {
         this.floatingTexts.splice(i, 1);
         continue;
       }
-      t.y += t.vy;
+      t.y += t.vy * frameScale;
       t.alpha = Math.max(0, t.life / t.maxLife);
     }
 

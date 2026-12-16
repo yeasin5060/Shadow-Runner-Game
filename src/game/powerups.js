@@ -44,7 +44,7 @@ export class PowerupToken {
   }
 
   update(dt, gameSpeed) {
-    this.x -= gameSpeed;
+    this.x -= gameSpeed * dt * 60;
     this.animTimer += dt * 3.5;
   }
 
@@ -180,11 +180,13 @@ export class PowerupManager {
     }
 
     if (particleSystem) {
-      particleSystem.addCoinCollect(token.x + 18, token.y + 18, token.type.name);
+      particleSystem.addCoinCollect(token.x + 18, token.y + 18, token.type.name, token.type.color);
     }
+
+    return token.type.id;
   }
 
-  update(dt, gameSpeed, player, particleSystem) {
+  update(dt, gameSpeed) {
     // Update active timers
     if (this.active.magnet) {
       this.active.magnetTimer -= dt;

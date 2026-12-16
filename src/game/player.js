@@ -32,8 +32,10 @@ export class Player {
     this.canDoubleJump = true;
     this.jumpCount = 0;
     this.isSliding = false;
+    this.isSlamming = false;
     this.slideTimer = 0;
     this.slideMaxDuration = 0.58;
+    this.coyoteTimer = 0;
 
     // Squash & Stretch Elastic Physics
     this.scaleX = 1.0;
@@ -79,13 +81,15 @@ export class Player {
   }
 
   jump(particleSystem) {
-    if (this.isGrounded) {
+    if (this.isGrounded || this.coyoteTimer > 0) {
       // First Jump: Powerful athletic leap with upward stretch
       this.vy = this.jumpForce;
       this.isGrounded = false;
+      this.coyoteTimer = 0;
       this.jumpCount = 1;
       this.canDoubleJump = true;
       this.isSliding = false;
+      this.isSlamming = false;
       this.height = this.normalHeight;
       this.isFlipping = false;
       this.flipAngle = 0;
@@ -100,10 +104,11 @@ export class Player {
       }
       return true;
     } else if (this.canDoubleJump && this.jumpCount === 1) {
-      // Double Jump: 360° Acrobatic Ninja Somersault Flip (ডাবল ক্লিকে নিখুঁত রোটেশন)
+      // Double Jump: 360° Acrobatic Ninja Somersault Flip
       this.vy = this.doubleJumpForce;
       this.jumpCount = 2;
       this.canDoubleJump = false;
+      this.isSlamming = false;
       this.totalDoubleJumps++;
       this.isFlipping = true;
       this.flipAngle = 0;
@@ -124,9 +129,12 @@ export class Player {
   slide() {
     if (!this.isGrounded) {
       // Fast ninja tactical ground slam dive
-      this.vy = 18;
-      this.scaleX = 0.78;
-      this.scaleY = 1.32;
+      if (!this.isSlamming) {
+        this.vy = Math.max(this.vy, 19);
+        this.isSlamming = true;
+        this.scaleX = 0.76;
+        this.scaleY = 1.34;
+      }
       return;
     }
     if (!this.isSliding) {
@@ -136,6 +144,7 @@ export class Player {
       this.y = this.groundY - this.height;
       this.scaleX = 1.38;
       this.scaleY = 0.65;
+      sound.playSlide();
     }
   }
 
@@ -150,6 +159,7 @@ export class Player {
   }
 
   update(dt, groundY, particleSystem, activePowerups = {}, gameSpeed = 6) {
+    const frameScale = dt * 60;
     this.groundY = groundY;
     this.idleTimer += dt;
 
@@ -158,7 +168,11 @@ export class Player {
       this.invulnerableTimer -= dt;
     }
 
-    // Double Jump 360° Acrobatic Somersault Rotation (ডাবল ক্লিকে স্মুথ ৩৬০° ফ্লিপ)
+    if (this.coyoteTimer > 0) {
+      this.coyoteTimer -= dt;
+    }
+
+    // Double Jump 360° Acrobatic Somersault Rotation
     if (this.isFlipping) {
       this.flipAngle += dt * 14.5;
       if (this.flipAngle >= Math.PI * 2) {
@@ -181,13 +195,14 @@ export class Player {
     }
 
     // Elastic spring recovery for Squash & Stretch
-    this.scaleX += (1.0 - this.scaleX) * 14 * dt;
-    this.scaleY += (1.0 - this.scaleY) * 14 * dt;
+    const springFactor = Math.min(1, 14 * dt);
+    this.scaleX += (1.0 - this.scaleX) * springFactor;
+    this.scaleY += (1.0 - this.scaleY) * springFactor;
 
-    // Physics & Vertical Movement
+    // Physics & Vertical Movement (frame-rate independent)
     if (!this.isGrounded) {
-      this.vy += this.gravity;
-      this.y += this.vy;
+      this.vy += this.gravity * frameScale;
+      this.y += this.vy * frameScale;
 
       // Mid-air body angle when not flipping
       if (!this.isFlipping) {
@@ -196,25 +211,33 @@ export class Player {
 
       // Landing check
       if (this.y >= this.groundY - this.height) {
+        const wasSlamming = this.isSlamming;
         this.y = this.groundY - this.height;
         this.vy = 0;
         this.isGrounded = true;
+        this.isSlamming = false;
         this.jumpCount = 0;
         this.canDoubleJump = true;
         this.isFlipping = false;
         this.flipAngle = 0;
 
         // Landing Impact Cushion (Squash)
-        this.scaleX = 1.22;
-        this.scaleY = 0.78;
+        this.scaleX = wasSlamming ? 1.38 : 1.22;
+        this.scaleY = wasSlamming ? 0.65 : 0.78;
 
-        if (particleSystem) {
+        if (wasSlamming) {
+          sound.playSlam();
+          if (particleSystem) {
+            particleSystem.addSlamWave(this.x + this.width / 2, this.groundY, this.skin.accent);
+          }
+        } else if (particleSystem) {
           particleSystem.addFootstepDust(this.x + this.width / 2, this.groundY, this.skin.color);
         }
       }
     } else {
       // Ground Running
       this.y = this.groundY - this.height;
+      this.coyoteTimer = 0.08;
       this.bodyAngle = 0.09 + Math.min(gameSpeed * 0.012, 0.16);
 
       // Advance running stride cycle
@@ -236,22 +259,24 @@ export class Player {
     this.scarfPointsB[0].x = scarfAnchorX;
     this.scarfPointsB[0].y = scarfAnchorY + 2.5;
 
+    const scarfLerpX = Math.min(1, 20 * dt);
+    const scarfLerpY = Math.min(1, 22 * dt);
     for (let i = 1; i < this.scarfPointsA.length; i++) {
       const prevA = this.scarfPointsA[i - 1];
       const curA = this.scarfPointsA[i];
       const waveA = this.isSliding ? Math.sin(this.idleTimer * 20 - i * 0.8) * 1.5 : Math.sin(this.animTimer * 1.3 - i * 0.65) * (3.0 + i * 1.4);
       const targetAX = prevA.x - (this.isSliding ? 9.5 : 7.0) - Math.min(gameSpeed * 0.65, 8.5);
       const targetAY = prevA.y + waveA * 0.5 + (this.vy * 0.16);
-      curA.x += (targetAX - curA.x) * (20 * dt);
-      curA.y += (targetAY - curA.y) * (22 * dt);
+      curA.x += (targetAX - curA.x) * scarfLerpX;
+      curA.y += (targetAY - curA.y) * scarfLerpY;
 
       const prevB = this.scarfPointsB[i - 1];
       const curB = this.scarfPointsB[i];
       const waveB = this.isSliding ? Math.cos(this.idleTimer * 20 - i * 0.8) * 1.5 : Math.cos(this.animTimer * 1.3 - i * 0.65) * (2.8 + i * 1.2);
       const targetBX = prevB.x - (this.isSliding ? 9.0 : 6.5) - Math.min(gameSpeed * 0.65, 8.0);
       const targetBY = prevB.y + waveB * 0.5 + (this.vy * 0.16) + 2;
-      curB.x += (targetBX - curB.x) * (20 * dt);
-      curB.y += (targetBY - curB.y) * (22 * dt);
+      curB.x += (targetBX - curB.x) * scarfLerpX;
+      curB.y += (targetBY - curB.y) * scarfLerpY;
     }
 
     // Visor Eye Ribbon Light Trail
@@ -260,12 +285,12 @@ export class Player {
     this.eyeTrails.push({ x: eyeX, y: eyeY, alpha: 0.85 });
     if (this.eyeTrails.length > 6) this.eyeTrails.shift();
     for (const et of this.eyeTrails) {
-      et.x -= gameSpeed * 0.4;
+      et.x -= gameSpeed * 0.4 * frameScale;
       et.alpha -= dt * 3.2;
     }
 
     // Ghost trails for Speed Boost & High Speed motion blur
-    if (activePowerups.speedBoost || this.isFlipping || (!this.isGrounded && Math.abs(this.vy) > 8)) {
+    if (activePowerups.speedBoost || this.isFlipping || this.isSlamming || (!this.isGrounded && Math.abs(this.vy) > 8)) {
       this.ghostTrails.push({
         x: this.x,
         y: this.y,
@@ -286,7 +311,7 @@ export class Player {
     // Fade ghost trails
     for (let i = this.ghostTrails.length - 1; i >= 0; i--) {
       this.ghostTrails[i].alpha -= dt * 3.4;
-      this.ghostTrails[i].x -= gameSpeed * 0.35;
+      this.ghostTrails[i].x -= gameSpeed * 0.35 * frameScale;
       if (this.ghostTrails[i].alpha <= 0) {
         this.ghostTrails.splice(i, 1);
       }

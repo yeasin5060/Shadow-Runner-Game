@@ -25,6 +25,10 @@ const TOAST_ICONS = {
 };
 
 export default function App() {
+  // Modals state
+  const [modalState, setModalState] = useState(null); // 'SKINS' | 'DAILY' | 'ACHIEVEMENTS' | 'LEADERBOARD' | 'SETTINGS' | null
+  const closeModal = () => setModalState(null);
+
   const {
     canvasRef,
     gameState,
@@ -44,12 +48,10 @@ export default function App() {
     triggerSlide,
     triggerStopSlide,
     showToast,
-  } = useGameEngine();
-
-  // Modals state
-  const [modalState, setModalState] = useState(null); // 'SKINS' | 'DAILY' | 'ACHIEVEMENTS' | 'LEADERBOARD' | 'SETTINGS' | null
-
-  const closeModal = () => setModalState(null);
+  } = useGameEngine({
+    isModalOpen: modalState !== null,
+    onCloseModal: closeModal,
+  });
 
   return (
     <main className="relative w-full h-full min-h-[100dvh] overflow-hidden bg-[#06060c] select-none font-sans text-gray-100">
@@ -66,7 +68,7 @@ export default function App() {
       {toastNotification && (
         <aside
           aria-label="Notification"
-          className="fixed top-5 left-1/2 -translate-x-1/2 z-50 glass-panel-glow px-5 py-2.5 rounded-2xl flex items-center gap-3 border border-cyan-400 shadow-cyan animate-bounce"
+          className="fixed top-5 left-1/2 z-50 glass-panel-glow px-5 py-2.5 rounded-2xl flex items-center gap-3 border border-cyan-400 shadow-cyan animate-toast-pop"
         >
           <div className="w-8 h-8 rounded-xl bg-cyan-500/20 text-cyan-300 flex items-center justify-center shrink-0">
             {React.createElement(TOAST_ICONS[toastNotification.icon] || Sparkles, {
@@ -93,7 +95,8 @@ export default function App() {
           onOpenAchievements={() => setModalState('ACHIEVEMENTS')}
           onOpenLeaderboard={() => setModalState('LEADERBOARD')}
           onOpenSettings={() => setModalState('SETTINGS')}
-          isPortrait={isPortrait}
+          selectedSkin={selectedSkin}
+          modalState={modalState}
           onRotate={requestLandscapeMode}
         />
       )}

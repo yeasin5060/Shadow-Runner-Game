@@ -11,8 +11,9 @@ import { ParallaxBackground } from '../game/background';
 import { handleCollisions } from '../game/collision';
 import { sound } from '../game/audio';
 import { storage } from '../utils/storage';
+import { getLevelProgress } from '../game/levels';
 
-export function useGameEngine() {
+export function useGameEngine({ isModalOpen = false, onCloseModal } = {}) {
   const canvasRef = useRef(null);
 
   // High-level Game States
@@ -26,7 +27,11 @@ export function useGameEngine() {
     level: 1,
     levelName: 'Beginner',
     levelTitle: 'Twilight Forest',
+    levelProgress: 0,
     multiplier: 1,
+    combo: 0,
+    maxCombo: 0,
+    stuntsCount: 0,
   });
 
   const [powerupStatus, setPowerupStatus] = useState({
@@ -45,6 +50,8 @@ export function useGameEngine() {
     typeof window !== 'undefined' ? window.innerHeight > window.innerWidth : false
   );
   const lastJumpTimeRef = useRef(0);
+  const toastTimerRef = useRef(null);
+  const gameLoopRef = useRef(null);
 
   // Engine Internals Refs
   const engineRef = useRef({
@@ -55,17 +62,25 @@ export function useGameEngine() {
     score: null,
     background: null,
     groundY: 0,
+    logicalWidth: typeof window !== 'undefined' ? window.innerWidth : 800,
+    logicalHeight: typeof window !== 'undefined' ? window.innerHeight : 600,
+    dpr: 1,
     lastTime: 0,
     animationFrameId: null,
     isRunning: false,
     powerupsUsedCount: 0,
+    speedBoostsUsedCount: 0,
   });
 
   const showToast = useCallback((title, message, icon = 'Award') => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
     setToastNotification({ title, message, icon });
-    setTimeout(() => {
+    toastTimerRef.current = setTimeout(() => {
       setToastNotification(null);
-    }, 3800);
+      toastTimerRef.current = null;
+    }, 3600);
   }, []);
 
   // Check achievements helper
@@ -82,8 +97,16 @@ export function useGameEngine() {
       const ach = storage.unlockAchievement('reach_1500m');
       if (ach) showToast('Achievement Unlocked!', ach.title);
     }
+    if (stats.distance >= 2500) {
+      const ach = storage.unlockAchievement('reach_2500m');
+      if (ach) showToast('Achievement Unlocked!', ach.title);
+    }
     if (stats.doubleJumps >= 20) {
       const ach = storage.unlockAchievement('double_jumper');
+      if (ach) showToast('Achievement Unlocked!', ach.title);
+    }
+    if (stats.stuntsCount >= 5) {
+      const ach = storage.unlockAchievement('close_call');
       if (ach) showToast('Achievement Unlocked!', ach.title);
     }
     if (storage.getTotalCoins() >= 100) {
@@ -101,9 +124,15 @@ export function useGameEngine() {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const width = canvas.width || window.innerWidth;
-    const height = canvas.height || window.innerHeight;
-    const groundY = Math.max(160, height - Math.min(110, Math.floor(height * 0.22)));
+    const width = engineRef.current.logicalWidth || window.innerWidth;
+    const height = engineRef.current.logicalHeight || window.innerHeight;
+    const isLandscape = width >= height;
+    const groundMargin = isLandscape
+      ? Math.min(85, Math.max(55, Math.floor(height * 0.18)))
+      : Math.min(145, Math.max(90, Math.floor(height * 0.24)));
+    const groundY = Math.max(130, height - groundMargin);
+
+    const quality = storage.getSettings().particlesQuality;
 
     const player = new Player(width, height, groundY);
     player.setSkin(selectedSkin);
@@ -111,8 +140,10 @@ export function useGameEngine() {
     const obstacles = new ObstacleManager();
     const powerups = new PowerupManager();
     const particles = new ParticleSystem();
+    particles.setQuality(quality);
     const score = new ScoreSystem();
     const background = new ParallaxBackground(width, height, groundY);
+    background.setQuality(quality);
 
     score.onLevelUpCallback = (lvl) => {
       showToast(`Level ${lvl.level} Reached!`, lvl.title, 'Zap');
@@ -124,6 +155,7 @@ export function useGameEngine() {
     };
 
     engineRef.current = {
+      ...engineRef.current,
       player,
       obstacles,
       powerups,
@@ -135,6 +167,7 @@ export function useGameEngine() {
       animationFrameId: null,
       isRunning: false,
       powerupsUsedCount: 0,
+      speedBoostsUsedCount: 0,
       lastHudUpdate: 0,
       shake: { intensity: 0 },
       jumpBuffer: 0,
@@ -178,7 +211,24 @@ export function useGameEngine() {
       distance: engine.score.distance,
       doubleJumps: engine.player.totalDoubleJumps,
       coins: engine.score.coins,
-      speedBoosts: engine.powerupsUsedCount,
+      stuntsCount: engine.score.stuntsCount,
+      speedBoosts: engine.speedBoostsUsedCount,
+    });
+
+    // Sync final scoreData immediately on Game Over
+    setScoreData({
+      distance: Math.floor(engine.score.distance),
+      coins: engine.score.coins,
+      score: engine.score.score,
+      bestScore: engine.score.bestScore,
+      level: engine.score.currentLevel.level,
+      levelName: engine.score.currentLevel.name,
+      levelTitle: engine.score.currentLevel.title,
+      levelProgress: getLevelProgress(engine.score.distance),
+      multiplier: engine.score.scoreMultiplier,
+      combo: engine.score.combo,
+      maxCombo: engine.score.maxCombo,
+      stuntsCount: engine.score.stuntsCount,
     });
 
     setGameState('GAMEOVER');
@@ -191,6 +241,11 @@ export function useGameEngine() {
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+
+    const dpr = engine.dpr || 1;
+    const logicalW = engine.logicalWidth || canvas.width;
+    const logicalH = engine.logicalHeight || canvas.height;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     if (!engine.isRunning) {
       // Still draw background & player idle breathing in menu or paused
@@ -215,7 +270,7 @@ export function useGameEngine() {
       return;
     }
 
-    // Delta time in seconds, capped to 0.05s to prevent quantum tunneling on tab switch
+    // Delta time in seconds, capped to 0.05s to prevent tunneling on tab switch
     const dt = Math.min((timestamp - engine.lastTime) / 1000, 0.05);
     engine.lastTime = timestamp;
 
@@ -239,19 +294,10 @@ export function useGameEngine() {
     // 1. Update Game Systems with speed scaling
     background.update(gameSpeed, dt);
     player.update(dt, groundY, particles, powerups.active, gameSpeed);
-    powerups.update(dt, gameSpeed, player, particles);
-    obstacles.update(dt, timestamp, gameSpeed, currentLevel, groundY, player, powerups.active.magnet);
+    powerups.update(dt, gameSpeed);
+    obstacles.update(dt, gameSpeed, currentLevel, groundY, player, powerups.active.magnet, powerups);
     particles.update(dt);
     score.update(dt, gameSpeed, isSpeedBoost);
-
-    // Powerup count tracker
-    if (isSpeedBoost && !engine.hadSpeedBoost) {
-      engine.powerupsUsedCount++;
-      engine.hadSpeedBoost = true;
-      if (engine.shake) engine.shake.intensity = 5;
-    } else if (!isSpeedBoost) {
-      engine.hadSpeedBoost = false;
-    }
 
     // 2. Collision Handling
     handleCollisions({
@@ -260,8 +306,20 @@ export function useGameEngine() {
       powerupManager: powerups,
       particleSystem: particles,
       onGameOver: handleGameOver,
-      onCoinCollected: () => {
-        score.addCoin();
+      onCoinCollected: (value = 1) => {
+        score.addCoin(value);
+      },
+      onPowerupCollected: (powerId) => {
+        engine.powerupsUsedCount++;
+        if (powerId === 'speedBoost') {
+          engine.speedBoostsUsedCount++;
+          if (engine.shake) engine.shake.intensity = 6;
+        }
+      },
+      onStunt: (label, basePoints, fxX, fxY) => {
+        const { earned, combo } = score.addStuntBonus(basePoints);
+        const text = combo > 1 ? `${label} +${earned} (${combo}x)` : `${label} +${earned}`;
+        particles.addStuntText(fxX, fxY, text, combo >= 3 ? '#facc15' : '#22d3ee');
       },
       onShieldSaved: () => {
         if (engine.shake) engine.shake.intensity = 10;
@@ -271,24 +329,24 @@ export function useGameEngine() {
     });
 
     // 3. Render Scene with Dynamic Screen Shake
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.clearRect(0, 0, logicalW, logicalH);
     ctx.save();
     if (engine.shake && engine.shake.intensity > 0) {
       const shakeX = (Math.random() - 0.5) * engine.shake.intensity * 2;
       const shakeY = (Math.random() - 0.5) * engine.shake.intensity * 2;
       ctx.translate(shakeX, shakeY);
-      engine.shake.intensity *= 0.88;
+      engine.shake.intensity *= Math.pow(0.88, dt * 60);
       if (engine.shake.intensity < 0.2) engine.shake.intensity = 0;
     }
 
-    background.draw(ctx, currentLevel.bgTheme);
+    background.draw(ctx, currentLevel.bgTheme, isSpeedBoost);
     obstacles.draw(ctx, currentLevel.bgTheme.groundAccent);
     powerups.draw(ctx);
     player.draw(ctx, powerups.active);
     particles.draw(ctx);
     ctx.restore();
 
-    // 4. Push React state updates cleanly throttled (~100ms interval to eliminate React render overhead)
+    // 4. Push React state updates cleanly throttled (~95ms interval)
     if (!engine.lastHudUpdate || timestamp - engine.lastHudUpdate >= 95) {
       engine.lastHudUpdate = timestamp;
       setScoreData({
@@ -299,7 +357,11 @@ export function useGameEngine() {
         level: currentLevel.level,
         levelName: currentLevel.name,
         levelTitle: currentLevel.title,
+        levelProgress: getLevelProgress(score.distance),
         multiplier: score.scoreMultiplier,
+        combo: score.combo,
+        maxCombo: score.maxCombo,
+        stuntsCount: score.stuntsCount,
       });
 
       setPowerupStatus({
@@ -308,8 +370,12 @@ export function useGameEngine() {
     }
 
     // Continue loop
-    engine.animationFrameId = requestAnimationFrame(gameLoop);
+    engine.animationFrameId = requestAnimationFrame((t) => gameLoopRef.current?.(t));
   }, [handleGameOver, showToast]);
+
+  useEffect(() => {
+    gameLoopRef.current = gameLoop;
+  }, [gameLoop]);
 
   // Start Playing Game
   const startGame = useCallback(() => {
@@ -429,6 +495,14 @@ export function useGameEngine() {
     const handleKeyDown = (e) => {
       if (e.repeat && (e.code === 'Space' || e.code === 'ArrowUp')) return;
 
+      if (isModalOpen) {
+        if (e.code === 'Escape') {
+          e.preventDefault();
+          onCloseModal?.();
+        }
+        return;
+      }
+
       if (e.code === 'Space' || e.code === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
         e.preventDefault();
         if (gameState === 'PLAYING') {
@@ -464,9 +538,9 @@ export function useGameEngine() {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
     };
-  }, [gameState, triggerJump, triggerSlide, triggerStopSlide, togglePause, startGame, showToast]);
+  }, [gameState, isModalOpen, onCloseModal, triggerJump, triggerSlide, triggerStopSlide, togglePause, startGame, showToast]);
 
-  // Multi-phase mobile orientation and viewport resize adaptation
+  // Multi-phase mobile orientation and viewport resize adaptation + HiDPI Retina scaling
   useEffect(() => {
     const handleResize = () => {
       const canvas = canvasRef.current;
@@ -475,8 +549,13 @@ export function useGameEngine() {
       // Full viewport width and height
       const w = window.innerWidth || document.documentElement.clientWidth;
       const h = window.innerHeight || document.documentElement.clientHeight;
-      canvas.width = w;
-      canvas.height = h;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      engineRef.current.logicalWidth = w;
+      engineRef.current.logicalHeight = h;
+      engineRef.current.dpr = dpr;
 
       const isPort = h > w;
       setIsPortrait(isPort);
@@ -558,6 +637,8 @@ export function useGameEngine() {
     if (canvas) {
       const ctx = canvas.getContext('2d');
       if (ctx && engineRef.current.background) {
+        const dpr = engineRef.current.dpr || 1;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         engineRef.current.background.draw(ctx, engineRef.current.score.currentLevel.bgTheme);
         engineRef.current.player.draw(ctx, {});
       }

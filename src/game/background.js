@@ -59,6 +59,15 @@ export class ParallaxBackground {
         shade: Math.random() < 0.5 ? '#151128' : '#0d0a1b',
       });
     }
+
+    // 6. Occasional Shooting Stars / Meteors
+    this.shootingStars = [];
+    this.meteorTimer = 2.5;
+    this.quality = 'high';
+  }
+
+  setQuality(quality) {
+    this.quality = quality === 'low' ? 'low' : 'high';
   }
 
   initClouds(w, h, groundY) {
@@ -156,18 +165,19 @@ export class ParallaxBackground {
   }
 
   update(gameSpeed, dt) {
-    this.offsetLayer1 = (this.offsetLayer1 + gameSpeed * 0.1) % this.width;
-    this.offsetLayer2 = (this.offsetLayer2 + gameSpeed * 0.24) % this.width;
-    this.offsetLayer3 = (this.offsetLayer3 + gameSpeed * 0.48) % this.width;
-    this.offsetGround = (this.offsetGround + gameSpeed) % 600; // pebble loop
-    this.fogOffset = (this.fogOffset + gameSpeed * 0.7) % this.width;
+    const frameScale = dt * 60;
+    this.offsetLayer1 = (this.offsetLayer1 + gameSpeed * 0.1 * frameScale) % this.width;
+    this.offsetLayer2 = (this.offsetLayer2 + gameSpeed * 0.24 * frameScale) % this.width;
+    this.offsetLayer3 = (this.offsetLayer3 + gameSpeed * 0.48 * frameScale) % this.width;
+    this.offsetGround = (this.offsetGround + gameSpeed * frameScale) % 600; // pebble loop
+    this.fogOffset = (this.fogOffset + gameSpeed * 0.7 * frameScale) % this.width;
 
     const isMobile = this.width < 768 || this.height < 520;
     const skyLimit = Math.min(isMobile ? 55 : 120, this.groundY * (isMobile ? 0.22 : 0.35));
 
     // Drifting clouds with generous wrap-around spacing
     for (const cloud of this.cirrusClouds) {
-      cloud.x -= cloud.speed + gameSpeed * 0.05;
+      cloud.x -= (cloud.speed + gameSpeed * 0.05) * frameScale;
       if (cloud.x + cloud.width < -120) {
         cloud.x = this.width + 100 + Math.random() * 100;
         cloud.y = 8 + Math.random() * (skyLimit * 0.6);
@@ -175,18 +185,43 @@ export class ParallaxBackground {
     }
 
     for (const cloud of this.volumetricClouds) {
-      cloud.x -= cloud.speed + gameSpeed * 0.12;
+      cloud.x -= (cloud.speed + gameSpeed * 0.12) * frameScale;
       if (cloud.x + cloud.width < -140) {
         cloud.x = this.width + 120 + Math.random() * 120;
         cloud.y = 12 + Math.random() * skyLimit;
       }
     }
 
-    // Update Fireflies (জোনাকি পোকা) with organic sinusoidal flight
+    // Update Shooting Stars
+    if (this.quality !== 'low') {
+      this.meteorTimer -= dt;
+      if (this.meteorTimer <= 0) {
+        this.meteorTimer = 3.5 + Math.random() * 5.0;
+        this.shootingStars.push({
+          x: this.width * (0.35 + Math.random() * 0.6),
+          y: 12 + Math.random() * (this.groundY * 0.28),
+          vx: -420 - Math.random() * 260,
+          vy: 140 + Math.random() * 100,
+          life: 0.55,
+          maxLife: 0.55,
+        });
+      }
+    }
+    for (let i = this.shootingStars.length - 1; i >= 0; i--) {
+      const m = this.shootingStars[i];
+      m.x += m.vx * dt;
+      m.y += m.vy * dt;
+      m.life -= dt;
+      if (m.life <= 0) {
+        this.shootingStars.splice(i, 1);
+      }
+    }
+
+    // Update Fireflies with organic sinusoidal flight
     const now = Date.now() / 1000;
     for (const f of this.fireflies) {
-      f.x -= f.driftX + gameSpeed * 0.15;
-      f.y += Math.sin(now * f.hoverFreq + f.hoverOffset) * 0.5;
+      f.x -= (f.driftX + gameSpeed * 0.15) * frameScale;
+      f.y += Math.sin(now * f.hoverFreq + f.hoverOffset) * 0.5 * frameScale;
 
       if (f.x < -15) {
         f.x = this.width + 15 + Math.random() * 40;
@@ -195,7 +230,7 @@ export class ParallaxBackground {
     }
   }
 
-  draw(ctx, levelTheme) {
+  draw(ctx, levelTheme, speedBoostActive = false) {
     const w = this.width;
     const h = this.height;
     const gy = this.groundY;
@@ -206,12 +241,12 @@ export class ParallaxBackground {
     skyGrad.addColorStop(0.28, levelTheme.skyGradient[0]);
     skyGrad.addColorStop(0.62, levelTheme.skyGradient[1]);
     skyGrad.addColorStop(0.88, levelTheme.skyGradient[2]);
-    skyGrad.addColorStop(1.0, '#221538'); // Atmospheric Airglow
+    skyGrad.addColorStop(1.0, levelTheme.midgroundColor || '#221538'); // Adaptive Atmospheric Airglow
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, w, h);
 
-    // 1.5. Deep Space Cosmic Nebula Dust Lanes (গ্যালাকটিক নেবুলা গ্যাস মেঘ)
-    this.drawCosmicNebula(ctx, w, gy);
+    // 1.5. Deep Space Cosmic Nebula Dust Lanes
+    this.drawCosmicNebula(ctx, w, gy, levelTheme);
 
     // 2. Realistic Twinkling Deep Space Starfield with Stellar Diffraction Spikes
     const now = Date.now() / 1000;
@@ -248,6 +283,18 @@ export class ParallaxBackground {
         ctx.fill();
       }
     }
+
+    // Shooting Stars
+    for (const m of this.shootingStars) {
+      const alpha = Math.max(0, m.life / m.maxLife);
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(m.x, m.y);
+      ctx.lineTo(m.x - m.vx * 0.08, m.y - m.vy * 0.08);
+      ctx.stroke();
+    }
     ctx.restore();
 
     // 3. High-Altitude Cirrus Cloud Wisps (Silky moonlit ice streaks)
@@ -257,7 +304,7 @@ export class ParallaxBackground {
     this.drawMasterpieceMoon(ctx, w, h, gy, levelTheme);
 
     // 5. Volumetric Billowing Cumulus Clouds with Silver Moonlight Rim
-    this.drawVolumetricClouds(ctx, levelTheme);
+    this.drawVolumetricClouds(ctx);
 
     // 6. Layer 1: Distant Jagged Mountains / Cyber Skyline
     ctx.save();
@@ -271,19 +318,37 @@ export class ParallaxBackground {
     // 8. Layer 3: Realistic Midground with Trees, Foliage, Cottages & Pagodas
     this.drawHomesAndTrees(ctx, this.offsetLayer3, gy, levelTheme);
 
-    // 9. Delicate Bioluminescent Fireflies (আসল জোনাকি পোকা - বাবল মুক্ত)
-    this.drawFireflies(ctx);
+    // 9. Delicate Bioluminescent Fireflies
+    if (this.quality !== 'low') {
+      this.drawFireflies(ctx);
+    }
 
-    // 10. Realistic Stratified Earth Land (মাটি, পাথুরে স্তর ও দোলায়মান ঘাস)
+    // 10. Realistic Stratified Earth Land
     this.drawRealisticLand(ctx, w, h, gy, levelTheme);
+
+    // 11. Hyper-speed wind streaks during Shadow Rush
+    if (speedBoostActive && this.quality !== 'low') {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(0, 245, 255, 0.25)';
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < 6; i++) {
+        const sy = ((now * 190 + i * 95) % Math.max(120, gy - 20));
+        const sx = w - ((now * 900 + i * 210) % (w + 150));
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + 75, sy);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
-  // Draw Deep Space Cosmic Nebula Dust Lanes (গ্যালাকটিক নেবুলা গ্যাস মেঘ)
-  drawCosmicNebula(ctx, w, gy) {
+  // Draw Deep Space Cosmic Nebula Dust Lanes
+  drawCosmicNebula(ctx, w, gy, levelTheme) {
     ctx.save();
-    // Violet Nebula Lane
+    // Primary Adaptive Nebula Lane
     const neb1 = ctx.createRadialGradient(w * 0.35, gy * 0.25, 20, w * 0.35, gy * 0.25, w * 0.45);
-    neb1.addColorStop(0, 'rgba(147, 51, 234, 0.08)');
+    neb1.addColorStop(0, levelTheme.gridColor || 'rgba(147, 51, 234, 0.08)');
     neb1.addColorStop(0.5, 'rgba(126, 34, 206, 0.04)');
     neb1.addColorStop(1, 'transparent');
     ctx.fillStyle = neb1;
@@ -328,7 +393,7 @@ export class ParallaxBackground {
   }
 
   // Draw Volumetric Billowing Cumulus Clouds with Silver Moonlight Rim
-  drawVolumetricClouds(ctx, levelTheme) {
+  drawVolumetricClouds(ctx) {
     ctx.save();
     for (const cloud of this.volumetricClouds) {
       const cx = cloud.x + cloud.width * 0.5;
@@ -749,19 +814,19 @@ export class ParallaxBackground {
 
       // Traditional Cottage or Pagoda
       if (i % 2 === 0) {
-        this.drawCottage(ctx, baseX + 40, groundY, levelTheme);
+        this.drawCottage(ctx, baseX + 40, groundY);
       } else {
         this.drawPagoda(ctx, baseX + 60, groundY, levelTheme);
       }
 
       // Realistic Anatomical Pine / Bonsai Shadow Trees
       this.drawRealisticPineTree(ctx, baseX + 190, groundY, 75, levelTheme);
-      this.drawBroadleafTree(ctx, baseX + 280, groundY, 65, levelTheme);
+      this.drawBroadleafTree(ctx, baseX + 280, groundY, 65);
     }
   }
 
   // Draw Traditional Cottage with Glowing Amber Shoji Windows
-  drawCottage(ctx, x, groundY, levelTheme) {
+  drawCottage(ctx, x, groundY) {
     ctx.save();
     const w = 55;
     const h = 42;
@@ -859,7 +924,7 @@ export class ParallaxBackground {
 
     // Glowing Pagoda Window
     ctx.save();
-    ctx.fillStyle = '#00f5ff';
+    ctx.fillStyle = levelTheme.groundAccent || '#00f5ff';
     ctx.fillRect(x + 20, baseY - 42, 8, 8);
     ctx.restore();
 
@@ -915,7 +980,7 @@ export class ParallaxBackground {
   }
 
   // Draw Broadleaf Shadow Tree
-  drawBroadleafTree(ctx, x, groundY, height, levelTheme) {
+  drawBroadleafTree(ctx, x, groundY, height) {
     ctx.save();
     const baseY = groundY;
 
