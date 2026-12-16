@@ -9,7 +9,7 @@ export class ParallaxBackground {
 
     this.offsetLayer1 = 0; // Far mountains/skyline (factor 0.08)
     this.offsetLayer2 = 0; // Far trees & homes (factor 0.22)
-    this.offsetLayer3 = 0; // Midground trees & architecture (factor 0.45)
+    this.offsetLayer3 = 0; // Midground trees & architecture (factor 0.48)
     this.offsetGround = 0; // Foreground terrain (factor 1.0)
     this.fogOffset = 0;
 
@@ -64,10 +64,89 @@ export class ParallaxBackground {
     this.shootingStars = [];
     this.meteorTimer = 2.5;
     this.quality = 'high';
+
+    // 7. Offscreen Static Layer Cache (Sky, Nebula, Moon, Ground Base) & Midground Tile Cache
+    this.staticCacheCanvas = null;
+    this.staticCacheKey = '';
+    this.midgroundCacheCanvas = null;
+    this.midgroundCacheKey = '';
   }
 
   setQuality(quality) {
     this.quality = quality === 'low' ? 'low' : 'high';
+  }
+
+  createCloudSprite(cloud, isCirrus) {
+    if (typeof document === 'undefined') return null;
+    const pad = 24;
+    const sprite = document.createElement('canvas');
+    sprite.width = Math.ceil(cloud.width + pad * 2);
+    sprite.height = Math.ceil(cloud.height + pad * 2);
+    const sctx = sprite.getContext('2d');
+    if (!sctx) return null;
+
+    if (isCirrus) {
+      const grad = sctx.createLinearGradient(pad, pad, pad + cloud.width, pad);
+      grad.addColorStop(0, 'transparent');
+      grad.addColorStop(0.25, `rgba(186, 195, 235, ${cloud.alpha * 0.9})`);
+      grad.addColorStop(0.5, `rgba(215, 225, 255, ${cloud.alpha * 1.35})`);
+      grad.addColorStop(0.75, `rgba(175, 185, 230, ${cloud.alpha * 0.9})`);
+      grad.addColorStop(1, 'transparent');
+      sctx.fillStyle = grad;
+      sctx.beginPath();
+      sctx.ellipse(pad + cloud.width * 0.5, pad + cloud.height * 0.5, cloud.width * 0.5, cloud.height * 0.5, -0.06, 0, Math.PI * 2);
+      sctx.fill();
+
+      sctx.strokeStyle = `rgba(240, 245, 255, ${cloud.alpha * 0.45})`;
+      sctx.lineWidth = 1.2;
+      sctx.beginPath();
+      sctx.moveTo(pad + cloud.width * 0.2, pad + cloud.height * 0.4);
+      sctx.quadraticCurveTo(pad + cloud.width * 0.5, pad + cloud.height * 0.2, pad + cloud.width * 0.8, pad + cloud.height * 0.6);
+      sctx.stroke();
+    } else {
+      const cx = pad + cloud.width * 0.5;
+      const cy = pad + cloud.height * 0.5;
+
+      sctx.fillStyle = 'rgba(8, 6, 18, 0.72)';
+      sctx.beginPath();
+      for (const puff of cloud.puffs) {
+        const px = cx + puff.rx * cloud.width;
+        const py = cy + puff.ry * cloud.height + 6;
+        const pr = puff.r * cloud.height * 1.18;
+        sctx.moveTo(px + pr, py);
+        sctx.arc(px, py, pr, 0, Math.PI * 2);
+      }
+      sctx.fill();
+
+      const bodyGrad = sctx.createRadialGradient(cx, cy - 10, cloud.height * 0.2, cx, cy + 2, cloud.width * 0.52);
+      bodyGrad.addColorStop(0, `rgba(75, 68, 110, ${cloud.alpha * 1.25})`);
+      bodyGrad.addColorStop(0.55, `rgba(32, 25, 56, ${cloud.alpha * 1.05})`);
+      bodyGrad.addColorStop(1, 'transparent');
+      sctx.fillStyle = bodyGrad;
+      sctx.beginPath();
+      for (const puff of cloud.puffs) {
+        const px = cx + puff.rx * cloud.width;
+        const py = cy + puff.ry * cloud.height;
+        const pr = puff.r * cloud.height;
+        sctx.moveTo(px + pr, py);
+        sctx.arc(px, py, pr, 0, Math.PI * 2);
+      }
+      sctx.fill();
+
+      sctx.strokeStyle = `rgba(255, 255, 255, ${cloud.alpha * 0.88})`;
+      sctx.lineWidth = 2.2;
+      for (const puff of cloud.puffs) {
+        const px = cx + puff.rx * cloud.width;
+        const py = cy + puff.ry * cloud.height;
+        const pr = puff.r * cloud.height;
+        sctx.beginPath();
+        sctx.arc(px, py, pr, Math.PI * 1.1, Math.PI * 1.9);
+        sctx.stroke();
+      }
+    }
+
+    cloud.pad = pad;
+    return sprite;
   }
 
   initClouds(w, h, groundY) {
@@ -79,14 +158,16 @@ export class ParallaxBackground {
     this.cirrusClouds = [];
     const cirrusSpacing = w / cirrusCount;
     for (let i = 0; i < cirrusCount; i++) {
-      this.cirrusClouds.push({
+      const cloud = {
         x: cirrusSpacing * i + Math.random() * (cirrusSpacing * 0.4),
         y: 8 + Math.random() * (skyLimit * 0.6),
         width: isMobile ? 110 + Math.random() * 70 : 190 + Math.random() * 220,
         height: isMobile ? 16 + Math.random() * 12 : 25 + Math.random() * 32,
         speed: 0.08 + Math.random() * 0.1,
         alpha: isMobile ? 0.12 + Math.random() * 0.1 : 0.14 + Math.random() * 0.16,
-      });
+      };
+      cloud.sprite = this.createCloudSprite(cloud, true);
+      this.cirrusClouds.push(cloud);
     }
 
     // Volumetric Billowing Clouds - Spaced apart with generous gaps, never clumped
@@ -94,7 +175,7 @@ export class ParallaxBackground {
     this.volumetricClouds = [];
     const volSpacing = w / volCount;
     for (let i = 0; i < volCount; i++) {
-      this.volumetricClouds.push({
+      const cloud = {
         x: volSpacing * i + (Math.random() * 30 - 15),
         y: 12 + Math.random() * skyLimit,
         width: isMobile ? 120 + Math.random() * 60 : 180 + Math.random() * 130,
@@ -109,7 +190,9 @@ export class ParallaxBackground {
           { rx: 0.46, ry: 0.14, r: 0.28 },
           { rx: -0.02, ry: 0.18, r: 0.34 },
         ]
-      });
+      };
+      cloud.sprite = this.createCloudSprite(cloud, false);
+      this.volumetricClouds.push(cloud);
     }
   }
 
@@ -117,6 +200,7 @@ export class ParallaxBackground {
     this.width = w;
     this.height = h;
     this.groundY = groundY;
+    this.staticCacheKey = '';
 
     // Rescale stars into new viewport bounds
     for (const star of this.stars) {
@@ -139,8 +223,13 @@ export class ParallaxBackground {
     const volSpacing = w / Math.max(1, this.volumetricClouds.length);
     this.volumetricClouds.forEach((cloud, i) => {
       cloud.y = Math.min(cloud.y, skyLimit);
-      cloud.width = isMobile ? Math.min(cloud.width, 180) : cloud.width;
-      cloud.height = isMobile ? Math.min(cloud.height, 42) : cloud.height;
+      const nextW = isMobile ? Math.min(cloud.width, 180) : cloud.width;
+      const nextH = isMobile ? Math.min(cloud.height, 42) : cloud.height;
+      if (nextW !== cloud.width || nextH !== cloud.height) {
+        cloud.width = nextW;
+        cloud.height = nextH;
+        cloud.sprite = this.createCloudSprite(cloud, false);
+      }
       if (cloud.x > w + 160) {
         cloud.x = volSpacing * i;
       }
@@ -152,8 +241,10 @@ export class ParallaxBackground {
     }
     this.cirrusClouds.forEach((cloud) => {
       cloud.y = Math.min(cloud.y, skyLimit * 0.65);
-      if (isMobile && cloud.width > 180) cloud.width = 140;
-      if (isMobile && cloud.height > 24) cloud.height = 18;
+      let changed = false;
+      if (isMobile && cloud.width > 180) { cloud.width = 140; changed = true; }
+      if (isMobile && cloud.height > 24) { cloud.height = 18; changed = true; }
+      if (changed) cloud.sprite = this.createCloudSprite(cloud, true);
       if (cloud.x > w + 140) cloud.x = Math.random() * w;
     });
 
@@ -166,9 +257,9 @@ export class ParallaxBackground {
 
   update(gameSpeed, dt) {
     const frameScale = dt * 60;
-    this.offsetLayer1 = (this.offsetLayer1 + gameSpeed * 0.1 * frameScale) % this.width;
-    this.offsetLayer2 = (this.offsetLayer2 + gameSpeed * 0.24 * frameScale) % this.width;
-    this.offsetLayer3 = (this.offsetLayer3 + gameSpeed * 0.48 * frameScale) % this.width;
+    this.offsetLayer1 = (this.offsetLayer1 + gameSpeed * 0.1 * frameScale) % 900;
+    this.offsetLayer2 = (this.offsetLayer2 + gameSpeed * 0.24 * frameScale) % 450;
+    this.offsetLayer3 = (this.offsetLayer3 + gameSpeed * 0.48 * frameScale) % 640;
     this.offsetGround = (this.offsetGround + gameSpeed * frameScale) % 600; // pebble loop
     this.fogOffset = (this.fogOffset + gameSpeed * 0.7 * frameScale) % this.width;
 
@@ -230,57 +321,110 @@ export class ParallaxBackground {
     }
   }
 
+  ensureStaticCache(w, h, gy, levelTheme) {
+    if (typeof document === 'undefined') return null;
+    const key = `${w}x${h}x${gy}:${levelTheme.groundAccent}`;
+    if (this.staticCacheCanvas && this.staticCacheKey === key) {
+      return this.staticCacheCanvas;
+    }
+
+    if (!this.staticCacheCanvas) {
+      this.staticCacheCanvas = document.createElement('canvas');
+    }
+    this.staticCacheCanvas.width = w;
+    this.staticCacheCanvas.height = h;
+    this.staticCacheKey = key;
+
+    const cctx = this.staticCacheCanvas.getContext('2d');
+    if (!cctx) return null;
+
+    // 1. Deep Celestial Twilight & Cosmic Atmosphere
+    const skyGrad = cctx.createLinearGradient(0, 0, 0, gy);
+    skyGrad.addColorStop(0, '#020108');
+    skyGrad.addColorStop(0.28, levelTheme.skyGradient[0]);
+    skyGrad.addColorStop(0.62, levelTheme.skyGradient[1]);
+    skyGrad.addColorStop(0.88, levelTheme.skyGradient[2]);
+    skyGrad.addColorStop(1.0, levelTheme.midgroundColor || '#221538');
+    cctx.fillStyle = skyGrad;
+    cctx.fillRect(0, 0, w, gy);
+
+    // 2. Cosmic Nebula Dust Lanes
+    this.drawCosmicNebula(cctx, w, gy, levelTheme);
+
+    // 3. Masterpiece 3D Moon + Halo + Beam Cone
+    this.drawMasterpieceMoon(cctx, w, h, gy, levelTheme);
+
+    // 4. Static Bedrock Ground Foundation + Strata Lines + Ground Mist + Rocky Crest
+    const groundGrad = cctx.createLinearGradient(0, gy, 0, h);
+    groundGrad.addColorStop(0, levelTheme.groundColor);
+    groundGrad.addColorStop(0.25, '#0b0818');
+    groundGrad.addColorStop(0.65, '#070512');
+    groundGrad.addColorStop(1.0, '#030208');
+    cctx.fillStyle = groundGrad;
+    cctx.fillRect(0, gy, w, h - gy);
+
+    cctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+    cctx.lineWidth = 1.5;
+    cctx.beginPath();
+    [gy + 16, gy + 38, gy + 72].forEach((lineY) => {
+      cctx.moveTo(0, lineY);
+      cctx.lineTo(w, lineY);
+    });
+    cctx.stroke();
+
+    const fogGrad = cctx.createLinearGradient(0, gy - 24, 0, gy + 10);
+    fogGrad.addColorStop(0, 'transparent');
+    fogGrad.addColorStop(0.65, levelTheme.moonGlow);
+    fogGrad.addColorStop(1, 'transparent');
+    cctx.fillStyle = fogGrad;
+    cctx.globalAlpha = 0.38;
+    cctx.fillRect(0, gy - 24, w, 34);
+    cctx.globalAlpha = 1.0;
+
+    cctx.strokeStyle = levelTheme.groundAccent;
+    cctx.lineWidth = 2.6;
+    cctx.beginPath();
+    cctx.moveTo(0, gy);
+    cctx.lineTo(w, gy);
+    cctx.stroke();
+
+    cctx.strokeStyle = 'rgba(240, 245, 255, 0.4)';
+    cctx.lineWidth = 1;
+    cctx.beginPath();
+    cctx.moveTo(0, gy - 0.5);
+    cctx.lineTo(w, gy - 0.5);
+    cctx.stroke();
+
+    return this.staticCacheCanvas;
+  }
+
   draw(ctx, levelTheme, speedBoostActive = false) {
     const w = this.width;
     const h = this.height;
     const gy = this.groundY;
 
-    // 1. Deep Celestial Twilight & Cosmic Atmosphere
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, gy);
-    skyGrad.addColorStop(0, '#020108'); // Zenith Deep Space Abyss
-    skyGrad.addColorStop(0.28, levelTheme.skyGradient[0]);
-    skyGrad.addColorStop(0.62, levelTheme.skyGradient[1]);
-    skyGrad.addColorStop(0.88, levelTheme.skyGradient[2]);
-    skyGrad.addColorStop(1.0, levelTheme.midgroundColor || '#221538'); // Adaptive Atmospheric Airglow
-    ctx.fillStyle = skyGrad;
-    ctx.fillRect(0, 0, w, h);
+    // 1. Blit pre-rendered Sky + Nebula + Moon + Ground Base in a single GPU copy
+    const cached = this.ensureStaticCache(w, h, gy, levelTheme);
+    if (cached) {
+      ctx.drawImage(cached, 0, 0);
+    } else {
+      ctx.fillStyle = levelTheme.skyGradient[0];
+      ctx.fillRect(0, 0, w, h);
+    }
 
-    // 1.5. Deep Space Cosmic Nebula Dust Lanes
-    this.drawCosmicNebula(ctx, w, gy, levelTheme);
-
-    // 2. Realistic Twinkling Deep Space Starfield with Stellar Diffraction Spikes
-    const now = Date.now() / 1000;
+    // 2. Fast Batched Twinkling Starfield (fillRect is 10x faster than arc)
+    const now = performance.now() * 0.001;
     ctx.save();
+    ctx.fillStyle = '#ffffff';
     for (const star of this.stars) {
       const twinkle = Math.sin(now * star.twinkleSpeed + star.twinkleOffset);
-      const alpha = Math.max(0.12, Math.min(1.0, star.baseAlpha + twinkle * 0.35));
+      const alpha = Math.max(0.15, Math.min(1.0, star.baseAlpha + twinkle * 0.35));
       ctx.globalAlpha = alpha;
-      ctx.fillStyle = '#ffffff';
-
-      if (star.size > 1.8) {
-        // Bright Diamond Star with 4-Point Diffraction Cross Spikes
-        ctx.beginPath();
-        ctx.arc(star.x, star.y, star.size + 1.2, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(196, 181, 253, 0.4)';
-        ctx.fill();
-
-        ctx.beginPath();
-        ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
-        ctx.fillStyle = '#ffffff';
-        ctx.fill();
-
-        ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.75})`;
-        ctx.lineWidth = 0.8;
-        ctx.beginPath();
-        ctx.moveTo(star.x - 5, star.y);
-        ctx.lineTo(star.x + 5, star.y);
-        ctx.moveTo(star.x, star.y - 5);
-        ctx.lineTo(star.x, star.y + 5);
-        ctx.stroke();
-      } else {
-        ctx.beginPath();
-        ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
-        ctx.fill();
+      const s = star.size;
+      ctx.fillRect(star.x, star.y, s, s);
+      if (s > 1.8) {
+        ctx.fillRect(star.x - 3, star.y + s * 0.3, s + 6, 0.9);
+        ctx.fillRect(star.x + s * 0.3, star.y - 3, 0.9, s + 6);
       }
     }
 
@@ -297,48 +441,45 @@ export class ParallaxBackground {
     }
     ctx.restore();
 
-    // 3. High-Altitude Cirrus Cloud Wisps (Silky moonlit ice streaks)
+    // 3. Cached High-Altitude Cirrus Cloud Sprites
     this.drawCirrusClouds(ctx);
 
-    // 4. Masterpiece Photorealistic 3D Moon with Detailed Maria, Craters & Rays
-    this.drawMasterpieceMoon(ctx, w, h, gy, levelTheme);
-
-    // 5. Volumetric Billowing Cumulus Clouds with Silver Moonlight Rim
+    // 4. Cached Volumetric Cumulus Cloud Sprites
     this.drawVolumetricClouds(ctx);
 
-    // 6. Layer 1: Distant Jagged Mountains / Cyber Skyline
+    // 5. Layer 1: Distant Jagged Mountains / Cyber Skyline
     ctx.save();
     ctx.fillStyle = levelTheme.mountainColor;
     this.drawSkyline(ctx, this.offsetLayer1, gy - 75, 115, 0.42);
     ctx.restore();
 
-    // 7. Layer 2: Deep Far Forest Silhouettes
+    // 6. Layer 2: Deep Far Forest Silhouettes
     this.drawFarForest(ctx, this.offsetLayer2, gy - 20, levelTheme.mountainColor);
 
-    // 8. Layer 3: Realistic Midground with Trees, Foliage, Cottages & Pagodas
+    // 7. Layer 3: Realistic Midground with Trees, Foliage, Cottages & Pagodas
     this.drawHomesAndTrees(ctx, this.offsetLayer3, gy, levelTheme);
 
-    // 9. Delicate Bioluminescent Fireflies
+    // 8. Delicate Bioluminescent Fireflies
     if (this.quality !== 'low') {
-      this.drawFireflies(ctx);
+      this.drawFireflies(ctx, now);
     }
 
-    // 10. Realistic Stratified Earth Land
-    this.drawRealisticLand(ctx, w, h, gy, levelTheme);
+    // 9. Scrolling Pebbles, Root Veins & Batched Swaying Grass
+    this.drawRealisticLandDetails(ctx, w, h, gy, levelTheme, now);
 
-    // 11. Hyper-speed wind streaks during Shadow Rush
+    // 10. Hyper-speed wind streaks during Shadow Rush
     if (speedBoostActive && this.quality !== 'low') {
       ctx.save();
       ctx.strokeStyle = 'rgba(0, 245, 255, 0.25)';
       ctx.lineWidth = 1.5;
+      ctx.beginPath();
       for (let i = 0; i < 6; i++) {
         const sy = ((now * 190 + i * 95) % Math.max(120, gy - 20));
         const sx = w - ((now * 900 + i * 210) % (w + 150));
-        ctx.beginPath();
         ctx.moveTo(sx, sy);
         ctx.lineTo(sx + 75, sy);
-        ctx.stroke();
       }
+      ctx.stroke();
       ctx.restore();
     }
   }
@@ -364,81 +505,22 @@ export class ParallaxBackground {
     ctx.restore();
   }
 
-  // Draw High-Altitude Wispy Cirrus Clouds (Luminous Ice Crystal Sheets)
+  // Draw High-Altitude Wispy Cirrus Clouds (from cached sprites)
   drawCirrusClouds(ctx) {
-    ctx.save();
     for (const c of this.cirrusClouds) {
-      // Silky feathered ice crystal cloud
-      const grad = ctx.createLinearGradient(c.x, c.y, c.x + c.width, c.y);
-      grad.addColorStop(0, 'transparent');
-      grad.addColorStop(0.25, `rgba(186, 195, 235, ${c.alpha * 0.9})`);
-      grad.addColorStop(0.5, `rgba(215, 225, 255, ${c.alpha * 1.35})`);
-      grad.addColorStop(0.75, `rgba(175, 185, 230, ${c.alpha * 0.9})`);
-      grad.addColorStop(1, 'transparent');
-
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.ellipse(c.x + c.width * 0.5, c.y + c.height * 0.5, c.width * 0.5, c.height * 0.5, -0.06, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Delicate interior ice wisps
-      ctx.strokeStyle = `rgba(240, 245, 255, ${c.alpha * 0.45})`;
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(c.x + c.width * 0.2, c.y + c.height * 0.4);
-      ctx.quadraticCurveTo(c.x + c.width * 0.5, c.y + c.height * 0.2, c.x + c.width * 0.8, c.y + c.height * 0.6);
-      ctx.stroke();
+      if (c.sprite) {
+        ctx.drawImage(c.sprite, c.x - c.pad, c.y - c.pad);
+      }
     }
-    ctx.restore();
   }
 
-  // Draw Volumetric Billowing Cumulus Clouds with Silver Moonlight Rim
+  // Draw Volumetric Billowing Cumulus Clouds (from cached sprites)
   drawVolumetricClouds(ctx) {
-    ctx.save();
     for (const cloud of this.volumetricClouds) {
-      const cx = cloud.x + cloud.width * 0.5;
-      const cy = cloud.y + cloud.height * 0.5;
-
-      // 1. Dark shaded underbelly base (Atmospheric ambient occlusion)
-      ctx.fillStyle = 'rgba(8, 6, 18, 0.72)';
-      ctx.beginPath();
-      for (const puff of cloud.puffs) {
-        const px = cx + puff.rx * cloud.width;
-        const py = cy + puff.ry * cloud.height + 6;
-        const pr = puff.r * cloud.height * 1.18;
-        ctx.arc(px, py, pr, 0, Math.PI * 2);
-      }
-      ctx.fill();
-
-      // 2. Soft volumetric mid-body with lunar backscattering
-      const bodyGrad = ctx.createRadialGradient(cx, cy - 10, cloud.height * 0.2, cx, cy + 2, cloud.width * 0.52);
-      bodyGrad.addColorStop(0, `rgba(75, 68, 110, ${cloud.alpha * 1.25})`);
-      bodyGrad.addColorStop(0.55, `rgba(32, 25, 56, ${cloud.alpha * 1.05})`);
-      bodyGrad.addColorStop(1, 'transparent');
-
-      ctx.fillStyle = bodyGrad;
-      ctx.beginPath();
-      for (const puff of cloud.puffs) {
-        const px = cx + puff.rx * cloud.width;
-        const py = cy + puff.ry * cloud.height;
-        const pr = puff.r * cloud.height;
-        ctx.arc(px, py, pr, 0, Math.PI * 2);
-      }
-      ctx.fill();
-
-      // 3. Bright Silver Moonlight Rim Highlight on Upper Crests
-      ctx.strokeStyle = `rgba(255, 255, 255, ${cloud.alpha * 0.88})`;
-      ctx.lineWidth = 2.2;
-      for (const puff of cloud.puffs) {
-        const px = cx + puff.rx * cloud.width;
-        const py = cy + puff.ry * cloud.height;
-        const pr = puff.r * cloud.height;
-        ctx.beginPath();
-        ctx.arc(px, py, pr, Math.PI * 1.1, Math.PI * 1.9);
-        ctx.stroke();
+      if (cloud.sprite) {
+        ctx.drawImage(cloud.sprite, cloud.x - cloud.pad, cloud.y - cloud.pad);
       }
     }
-    ctx.restore();
   }
 
   // Draw Photorealistic 3D Moon with Extensive Maria Basins, Ray Systems & Craters
@@ -605,157 +687,81 @@ export class ParallaxBackground {
     ctx.restore(); // End moon transform
   }
 
-  // Draw Delicate Bioluminescent Fireflies (আসল জোনাকি পোকা - বাস্তব ডানা ও বায়োলুমিনেসেন্স, কোনো বাবল নয়)
-  drawFireflies(ctx) {
-    const now = Date.now() / 1000;
+  // Draw Delicate Bioluminescent Fireflies (batched without per-insect save/restore)
+  drawFireflies(ctx, now) {
     ctx.save();
 
     for (const f of this.fireflies) {
-      // Natural organic breathing pulse
       const pulse = Math.sin(now * f.pulseSpeed + f.pulseOffset);
       const intensity = Math.pow((pulse + 1) / 2, 2.5);
       const alpha = Math.max(0.15, intensity * f.maxAlpha);
-
-      // Warm authentic firefly colors: Neon Chartreuse Lime or Warm Golden Spark
       const glowColor = f.colorType === 'lime' ? '#bef264' : '#fef08a';
-      const bodyColor = '#1f2421'; // Natural dark insect cuticle
 
-      ctx.save();
-      ctx.translate(f.x, f.y);
-
-      // Rapidly fluttering translucent micro-wings (25Hz)
-      const wingFlap = Math.sin(now * f.wingFreq);
-      ctx.fillStyle = `rgba(220, 240, 255, ${alpha * 0.45})`;
-      ctx.beginPath();
-      ctx.ellipse(-0.5, -2, 2.2, 0.9, wingFlap * 0.45, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.ellipse(-0.5, 2, 2.2, 0.9, -wingFlap * 0.45, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Tiny insect body (head & thorax)
-      ctx.fillStyle = bodyColor;
-      ctx.beginPath();
-      ctx.ellipse(0.6, 0, 1.2, 0.8, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Glowing bioluminescent abdomen lantern (fast clean rendering)
       ctx.fillStyle = glowColor;
-      ctx.beginPath();
-      ctx.arc(-0.8, 0, f.size * 1.8, 0, Math.PI * 2);
       ctx.globalAlpha = alpha * 0.35;
+      ctx.beginPath();
+      ctx.arc(f.x - 0.8, f.y, f.size * 1.8, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.globalAlpha = alpha;
       ctx.beginPath();
-      ctx.arc(-0.8, 0, f.size * 0.85, 0, Math.PI * 2);
+      ctx.arc(f.x - 0.8, f.y, f.size * 0.85, 0, Math.PI * 2);
       ctx.fill();
-
-      ctx.restore();
     }
 
     ctx.restore();
   }
 
-  // Draw Realistic Stratified Land, Earth Sediments, Moonlit Rocky Crest, and Foliage
-  drawRealisticLand(ctx, w, h, gy, levelTheme) {
+  // Draw Scrolling Ground Pebbles, Root Veins, and Batched Swaying Grass
+  drawRealisticLandDetails(ctx, w, h, gy, levelTheme, now) {
     ctx.save();
 
-    // 1. Solid Earth Foundation with Sedimentary Bedrock Gradient
-    const groundGrad = ctx.createLinearGradient(0, gy, 0, h);
-    groundGrad.addColorStop(0, levelTheme.groundColor);
-    groundGrad.addColorStop(0.25, '#0b0818');
-    groundGrad.addColorStop(0.65, '#070512');
-    groundGrad.addColorStop(1.0, '#030208');
-    ctx.fillStyle = groundGrad;
-    ctx.fillRect(0, gy, w, h - gy);
-
-    // 2. Embedded Geological Flagstones & Shale Strata in Deep Soil
+    // 1. Embedded Geological Flagstones & Shale Strata
     for (const pebble of this.groundPebbles) {
       const px = ((pebble.relX - this.offsetGround) % w + w) % w;
       const py = gy + pebble.depth;
-
       ctx.fillStyle = pebble.shade;
-      ctx.beginPath();
-      ctx.roundRect(px, py, pebble.width, pebble.height, 2.5);
-      ctx.fill();
-
-      // Top edge highlight on stone
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(px, py);
-      ctx.lineTo(px + pebble.width, py);
-      ctx.stroke();
+      ctx.fillRect(px, py, pebble.width, pebble.height);
     }
 
-    // 3. Subterranean Bioluminescent Root Veins (Faint Earth Energy)
+    // 2. Subterranean Bioluminescent Root Veins (single batched stroke)
     ctx.strokeStyle = levelTheme.gridColor;
     ctx.lineWidth = 1.2;
+    ctx.beginPath();
     for (let rx = -this.offsetGround; rx < w; rx += 70) {
-      ctx.beginPath();
       ctx.moveTo(rx, gy + 4);
       ctx.quadraticCurveTo(rx - 8, gy + 28, rx - 14, gy + 55);
       ctx.quadraticCurveTo(rx - 20, gy + 75, rx - 16, h);
-      ctx.stroke();
     }
-
-    // 4. Horizontal Geological Strata Compression Lines
-    [gy + 16, gy + 38, gy + 72].forEach((lineY) => {
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(0, lineY);
-      ctx.lineTo(w, lineY);
-      ctx.stroke();
-    });
-
-    // 5. Texturized Rocky Crest & Moonlit Edge Line
-    ctx.strokeStyle = levelTheme.groundAccent;
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.moveTo(0, gy);
-    ctx.lineTo(w, gy);
     ctx.stroke();
 
-    // Secondary Moonlit Silver Moss Crest Line
-    ctx.strokeStyle = 'rgba(240, 245, 255, 0.4)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(0, gy - 0.5);
-    ctx.lineTo(w, gy - 0.5);
-    ctx.stroke();
-
-    // 6. Rolling Ground Fog / Nocturnal Mist
-    const fogGrad = ctx.createLinearGradient(0, gy - 24, 0, gy + 10);
-    fogGrad.addColorStop(0, 'transparent');
-    fogGrad.addColorStop(0.65, levelTheme.moonGlow);
-    fogGrad.addColorStop(1, 'transparent');
-    ctx.fillStyle = fogGrad;
-    ctx.globalAlpha = 0.38;
-    ctx.fillRect(0, gy - 24, w, 34);
-    ctx.globalAlpha = 1.0;
-
-    // 7. Dense Natural Swaying Grass Blades, Wild Reeds & Spores
-    const time = Date.now() / 420;
+    // 3. Dense Natural Swaying Grass Blades (single batched stroke!)
+    const time = now * 2.38;
+    const step = this.quality === 'low' ? 24 : 14;
     ctx.strokeStyle = '#1a1330';
     ctx.lineWidth = 1.8;
-    for (let gx = 0; gx < w; gx += 12) {
+    ctx.beginPath();
+    for (let gx = 0; gx < w; gx += step) {
       const sway = Math.sin(time + gx * 0.12) * 4.5;
       const bladeH = 7 + Math.abs(Math.sin(gx * 0.22)) * 9;
-
-      ctx.beginPath();
       ctx.moveTo(gx, gy);
       ctx.quadraticCurveTo(gx + sway * 0.5, gy - bladeH * 0.6, gx + sway, gy - bladeH);
-      ctx.stroke();
+    }
+    ctx.stroke();
 
-      // Rare glowing spore blossom atop grass blade
-      if (gx % 48 === 0) {
-        ctx.fillStyle = levelTheme.groundAccent;
-        ctx.beginPath();
-        ctx.arc(gx + sway, gy - bladeH - 1, 1.6, 0, Math.PI * 2);
-        ctx.fill();
+    // Glowing spore blossoms atop periodic grass blades (single batched fill)
+    if (this.quality !== 'low') {
+      ctx.fillStyle = levelTheme.groundAccent;
+      ctx.beginPath();
+      for (let gx = 0; gx < w; gx += 56) {
+        const sway = Math.sin(time + gx * 0.12) * 4.5;
+        const bladeH = 7 + Math.abs(Math.sin(gx * 0.22)) * 9;
+        const bx = gx + sway;
+        const by = gy - bladeH - 1;
+        ctx.moveTo(bx + 1.6, by);
+        ctx.arc(bx, by, 1.6, 0, Math.PI * 2);
       }
+      ctx.fill();
     }
 
     ctx.restore();
@@ -765,18 +771,18 @@ export class ParallaxBackground {
   drawSkyline(ctx, offset, baseY, height, alpha) {
     ctx.globalAlpha = alpha;
     const step = 90;
-    const count = Math.ceil(this.width / step) + 3;
+    const count = Math.ceil((this.width + 900) / step) + 2;
 
     ctx.beginPath();
-    ctx.moveTo(-offset, this.height);
-    for (let i = -1; i < count; i++) {
+    ctx.moveTo(-offset, this.groundY);
+    for (let i = 0; i < count; i++) {
       const x = i * step - offset;
-      const peakH = ((Math.sin(i * 1.8) + 1.2) / 2.2) * height;
+      const peakH = ((Math.sin((i % 10) * 1.8) + 1.2) / 2.2) * height;
       ctx.lineTo(x, baseY - peakH);
       ctx.lineTo(x + step * 0.5, baseY - peakH * 0.6);
       ctx.lineTo(x + step, baseY - peakH * 1.1);
     }
-    ctx.lineTo(this.width + 100, this.height);
+    ctx.lineTo(this.width + 100, this.groundY);
     ctx.closePath();
     ctx.fill();
   }
@@ -787,41 +793,65 @@ export class ParallaxBackground {
     ctx.fillStyle = color;
     ctx.globalAlpha = 0.55;
     const step = 45;
-    const count = Math.ceil(this.width / step) + 3;
+    const count = Math.ceil((this.width + 450) / step) + 2;
 
     ctx.beginPath();
-    ctx.moveTo(-offset, this.height);
-    for (let i = -1; i < count; i++) {
+    ctx.moveTo(-offset, this.groundY);
+    for (let i = 0; i < count; i++) {
       const x = i * step - offset;
-      const treeH = 35 + ((Math.sin(i * 2.7) + 1) / 2) * 45;
+      const treeH = 35 + ((Math.sin((i % 10) * 2.7) + 1) / 2) * 45;
       ctx.lineTo(x, baseY);
       ctx.lineTo(x + step * 0.5, baseY - treeH);
       ctx.lineTo(x + step, baseY);
     }
-    ctx.lineTo(this.width + 100, this.height);
+    ctx.lineTo(this.width + 100, this.groundY);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
   }
 
-  // Draw Realistic Midground with Trees, Foliage, Cottages & Pagodas
+  ensureMidgroundCache(levelTheme) {
+    if (typeof document === 'undefined') return null;
+    const key = `${levelTheme.groundAccent}`;
+    if (this.midgroundCacheCanvas && this.midgroundCacheKey === key) {
+      return this.midgroundCacheCanvas;
+    }
+
+    const tileW = 640;
+    const tileH = 110;
+    if (!this.midgroundCacheCanvas) {
+      this.midgroundCacheCanvas = document.createElement('canvas');
+    }
+    this.midgroundCacheCanvas.width = tileW;
+    this.midgroundCacheCanvas.height = tileH;
+    this.midgroundCacheKey = key;
+
+    const mctx = this.midgroundCacheCanvas.getContext('2d');
+    if (!mctx) return null;
+
+    // Strip 1 (0..320): Cottage + Pine + Broadleaf
+    this.drawCottage(mctx, 40, tileH);
+    this.drawRealisticPineTree(mctx, 190, tileH, 75, levelTheme);
+    this.drawBroadleafTree(mctx, 280, tileH, 65);
+
+    // Strip 2 (320..640): Pagoda + Pine + Broadleaf
+    this.drawPagoda(mctx, 380, tileH, levelTheme);
+    this.drawRealisticPineTree(mctx, 510, tileH, 75, levelTheme);
+    this.drawBroadleafTree(mctx, 600, tileH, 65);
+
+    return this.midgroundCacheCanvas;
+  }
+
+  // Draw Realistic Midground with Trees, Foliage, Cottages & Pagodas (blitted from cached 640px strip)
   drawHomesAndTrees(ctx, offset, groundY, levelTheme) {
-    const spacing = 320;
-    const count = Math.ceil(this.width / spacing) + 3;
+    const tile = this.ensureMidgroundCache(levelTheme);
+    if (!tile) return;
 
-    for (let i = -1; i < count; i++) {
-      const baseX = i * spacing - offset;
-
-      // Traditional Cottage or Pagoda
-      if (i % 2 === 0) {
-        this.drawCottage(ctx, baseX + 40, groundY);
-      } else {
-        this.drawPagoda(ctx, baseX + 60, groundY, levelTheme);
-      }
-
-      // Realistic Anatomical Pine / Bonsai Shadow Trees
-      this.drawRealisticPineTree(ctx, baseX + 190, groundY, 75, levelTheme);
-      this.drawBroadleafTree(ctx, baseX + 280, groundY, 65);
+    const tileW = tile.width;
+    const tileH = tile.height;
+    const startX = -(offset % tileW);
+    for (let x = startX; x < this.width; x += tileW) {
+      ctx.drawImage(tile, x, groundY - tileH);
     }
   }
 

@@ -35,7 +35,7 @@ export function GameHUD({
         {/* Left: Distance & Level */}
         <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
           {/* Distance */}
-          <div className="glass-panel px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-xl flex items-center gap-2 border border-purple-500/30">
+          <div className="hud-panel px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-xl flex items-center gap-2 border border-purple-500/30">
             <div className="flex flex-col">
               <span className="text-[8px] sm:text-[10px] font-bold text-gray-400 uppercase tracking-widest">Dist</span>
               <span className="text-base sm:text-2xl font-game font-bold text-white tracking-wider flex items-baseline gap-0.5 sm:gap-1">
@@ -52,9 +52,9 @@ export function GameHUD({
           </div>
 
           {/* Level Badge + Next Level Progress */}
-          <div className="glass-panel px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl flex flex-col gap-1 border border-cyan-500/30 min-w-[78px] sm:min-w-[115px]">
+          <div className="hud-panel px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl flex flex-col gap-1 border border-cyan-500/30 min-w-[78px] sm:min-w-[115px]">
             <div className="flex items-center gap-1.5">
-              <span className="flex h-2 w-2 rounded-full bg-cyan-400 animate-ping"></span>
+              <span className="flex h-2 w-2 rounded-full bg-cyan-400"></span>
               <span className="text-[9px] sm:text-[10px] font-bold text-cyan-300 uppercase tracking-wider">
                 Lv.{scoreData.level}
               </span>
@@ -72,7 +72,7 @@ export function GameHUD({
 
           {/* Combo Badge */}
           {scoreData.combo > 1 && (
-            <div className="glass-panel px-2 py-1 sm:px-3 sm:py-1.5 rounded-xl border border-cyan-400/60 flex items-center gap-1 shadow-cyan">
+            <div className="hud-panel px-2 py-1 sm:px-3 sm:py-1.5 rounded-xl border border-cyan-400/60 flex items-center gap-1 shadow-cyan">
               <span className="font-game font-black text-cyan-300 text-xs sm:text-sm">{scoreData.combo}X</span>
               <span className="text-[9px] uppercase font-bold text-cyan-200 hidden sm:inline">Combo</span>
             </div>
@@ -80,7 +80,7 @@ export function GameHUD({
 
           {/* Multiplier Badge */}
           {scoreData.multiplier > 1 && (
-            <div className="glass-panel px-2 py-1 sm:px-3 sm:py-1.5 rounded-xl border border-yellow-500/50 flex items-center gap-1 animate-bounce">
+            <div className="hud-panel px-2 py-1 sm:px-3 sm:py-1.5 rounded-xl border border-yellow-500/50 flex items-center gap-1">
               <Flame className="w-3.5 h-3.5 text-yellow-400 fill-yellow-400" />
               <span className="font-game font-bold text-yellow-400 text-xs sm:text-sm">2X</span>
             </div>
@@ -90,7 +90,7 @@ export function GameHUD({
         {/* Right: Coins, Screen Rotate, Audio & Pause */}
         <div className="flex items-center gap-1.5 sm:gap-2.5 pointer-events-auto shrink-0">
           {/* Coin Counter */}
-          <div className="glass-panel px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl flex items-center gap-1.5 border border-yellow-500/30">
+          <div className="hud-panel px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl flex items-center gap-1.5 border border-yellow-500/30">
             <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-yellow-400/20 border border-yellow-400/80 flex items-center justify-center">
               <Coins className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-yellow-400" />
             </div>
@@ -106,7 +106,7 @@ export function GameHUD({
               onRotate?.();
             }}
             onMouseDown={(e) => e.stopPropagation()}
-            className="glass-panel p-2 sm:p-2.5 rounded-xl hover:bg-white/10 active:scale-95 transition-all text-cyan-300 hover:text-white border border-cyan-500/30"
+            className="hud-panel p-2 sm:p-2.5 rounded-xl hover:bg-white/10 active:scale-95 transition-all text-cyan-300 hover:text-white border border-cyan-500/30"
             title="Rotate to Landscape Mode"
           >
             <RotateCw className="w-4 h-4 sm:w-5 sm:h-5 text-cyan-400" />
@@ -119,7 +119,7 @@ export function GameHUD({
               toggleMute();
             }}
             onMouseDown={(e) => e.stopPropagation()}
-            className="glass-panel p-2 sm:p-2.5 rounded-xl hover:bg-white/10 active:scale-95 transition-all text-gray-300 hover:text-white"
+            className="hud-panel p-2 sm:p-2.5 rounded-xl hover:bg-white/10 active:scale-95 transition-all text-gray-300 hover:text-white"
             title="Toggle Mute (M)"
           >
             {isMuted ? <VolumeX className="w-4 h-4 sm:w-5 sm:h-5 text-red-400" /> : <Volume2 className="w-4 h-4 sm:w-5 sm:h-5 text-cyan-400" />}
@@ -132,7 +132,7 @@ export function GameHUD({
               onPause();
             }}
             onMouseDown={(e) => e.stopPropagation()}
-            className="glass-panel p-2 sm:p-2.5 rounded-xl hover:bg-white/10 active:scale-95 transition-all text-gray-300 hover:text-white"
+            className="hud-panel p-2 sm:p-2.5 rounded-xl hover:bg-white/10 active:scale-95 transition-all text-gray-300 hover:text-white"
             title="Pause Game (P or Esc)"
           >
             <Pause className="w-4 h-4 sm:w-5 sm:h-5 text-purple-400" />
@@ -146,16 +146,16 @@ export function GameHUD({
         {isPortrait && (
           <button
             onClick={onRotate}
-            className="glass-panel px-3 py-1.5 rounded-full flex items-center gap-2 text-cyan-300 text-[10px] sm:text-xs font-semibold border border-cyan-400/40 shadow-cyan mb-1 animate-pulse"
+            className="hud-panel px-3 py-1.5 rounded-full flex items-center gap-2 text-cyan-300 text-[10px] sm:text-xs font-semibold border border-cyan-400/40 shadow-cyan mb-1"
           >
-            <RotateCw className="w-3.5 h-3.5 text-cyan-400 animate-spin" />
+            <RotateCw className="w-3.5 h-3.5 text-cyan-400" />
             <span>Landscape mode recommendation (Tap to Rotate)</span>
           </button>
         )}
 
         {/* Shield Active */}
         {powerupStatus.shield && (
-          <div className="glass-panel-glow px-3 py-1 sm:px-4 sm:py-1.5 rounded-full flex items-center gap-1.5 text-cyan-300 text-[10px] sm:text-xs font-semibold animate-pulse border border-cyan-400/60 shadow-cyan">
+          <div className="hud-panel px-3 py-1 sm:px-4 sm:py-1.5 rounded-full flex items-center gap-1.5 text-cyan-300 text-[10px] sm:text-xs font-semibold border border-cyan-400/60 shadow-cyan">
             <Shield className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-cyan-400 fill-cyan-400/30" />
             <span>SHADOW AEGIS (Shield 1 Hit)</span>
           </div>
@@ -163,7 +163,7 @@ export function GameHUD({
 
         {/* Magnet Active Timer */}
         {powerupStatus.magnet && (
-          <div className="glass-panel px-3 py-1 sm:px-4 sm:py-1.5 rounded-full flex items-center gap-2 border border-pink-500/50">
+          <div className="hud-panel px-3 py-1 sm:px-4 sm:py-1.5 rounded-full flex items-center gap-2 border border-pink-500/50">
             <Magnet className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-pink-400" />
             <span className="text-[10px] sm:text-xs font-semibold text-pink-300">ORB MAGNET</span>
             <div className="w-12 sm:w-16 h-1.5 bg-gray-800 rounded-full overflow-hidden">
@@ -177,7 +177,7 @@ export function GameHUD({
 
         {/* Speed Boost Active Timer */}
         {powerupStatus.speedBoost && (
-          <div className="glass-panel px-3 py-1 sm:px-4 sm:py-1.5 rounded-full flex items-center gap-2 border border-cyan-400/60 shadow-cyan">
+          <div className="hud-panel px-3 py-1 sm:px-4 sm:py-1.5 rounded-full flex items-center gap-2 border border-cyan-400/60 shadow-cyan">
             <Zap className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-cyan-400 fill-cyan-400/30" />
             <span className="text-[10px] sm:text-xs font-semibold text-cyan-300">SHADOW RUSH</span>
             <div className="w-12 sm:w-16 h-1.5 bg-gray-800 rounded-full overflow-hidden">
@@ -208,7 +208,7 @@ export function GameHUD({
             e.stopPropagation();
             onStopSlide?.();
           }}
-          className="glass-panel w-14 h-14 sm:w-18 sm:h-18 md:w-20 md:h-20 rounded-2xl flex flex-col items-center justify-center gap-0.5 sm:gap-1 active:scale-90 active:bg-cyan-500/30 transition-all border-2 border-cyan-500/50 hover:border-cyan-400 shadow-cyan text-cyan-300 shrink-0 touch-none"
+          className="hud-panel w-14 h-14 sm:w-18 sm:h-18 md:w-20 md:h-20 rounded-2xl flex flex-col items-center justify-center gap-0.5 sm:gap-1 active:scale-90 active:bg-cyan-500/30 transition-all border-2 border-cyan-500/50 hover:border-cyan-400 shadow-cyan text-cyan-300 shrink-0 touch-none"
           title="Slide (↓ / S)"
         >
           <ArrowDown className="w-5 h-5 sm:w-7 sm:h-7" />
@@ -216,7 +216,7 @@ export function GameHUD({
         </button>
 
         {/* Controls Hint for Desktop */}
-        <div className="hidden md:flex items-center gap-4 text-xs text-gray-400 glass-panel px-4 py-2 rounded-xl pointer-events-none">
+        <div className="hidden md:flex items-center gap-4 text-xs text-gray-400 hud-panel px-4 py-2 rounded-xl pointer-events-none">
           <span><kbd className="px-1.5 py-0.5 bg-white/10 rounded text-gray-200 font-mono">1x TAP</kbd> Jump</span>
           <span><kbd className="px-1.5 py-0.5 bg-white/10 rounded text-gray-200 font-mono">2x TAP</kbd> 360° Somersault</span>
           <span><kbd className="px-1.5 py-0.5 bg-white/10 rounded text-gray-200 font-mono">↓ / S</kbd> Slide</span>
@@ -230,7 +230,7 @@ export function GameHUD({
             e.stopPropagation();
             onJump?.();
           }}
-          className="glass-panel w-16 h-16 sm:w-20 sm:h-20 md:w-24 md:h-24 rounded-2xl flex flex-col items-center justify-center gap-0.5 sm:gap-1 active:scale-90 active:bg-purple-500/40 transition-all border-2 border-purple-500/60 hover:border-purple-400 shadow-purple text-purple-300 shrink-0 touch-none"
+          className="hud-panel w-16 h-16 sm:w-20 sm:h-20 md:w-24 md:h-24 rounded-2xl flex flex-col items-center justify-center gap-0.5 sm:gap-1 active:scale-90 active:bg-purple-500/40 transition-all border-2 border-purple-500/60 hover:border-purple-400 shadow-purple text-purple-300 shrink-0 touch-none"
           title="1st Tap = Jump | 2nd Tap = 360° Rotate"
         >
           <ArrowUp className="w-6 h-6 sm:w-8 sm:h-8" />

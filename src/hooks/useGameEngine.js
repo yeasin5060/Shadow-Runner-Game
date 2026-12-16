@@ -329,9 +329,12 @@ export function useGameEngine({ isModalOpen = false, onCloseModal } = {}) {
     });
 
     // 3. Render Scene with Dynamic Screen Shake
-    ctx.clearRect(0, 0, logicalW, logicalH);
+    const hasShake = engine.shake && engine.shake.intensity > 0;
+    if (hasShake) {
+      ctx.clearRect(0, 0, logicalW, logicalH);
+    }
     ctx.save();
-    if (engine.shake && engine.shake.intensity > 0) {
+    if (hasShake) {
       const shakeX = (Math.random() - 0.5) * engine.shake.intensity * 2;
       const shakeY = (Math.random() - 0.5) * engine.shake.intensity * 2;
       ctx.translate(shakeX, shakeY);
@@ -549,7 +552,8 @@ export function useGameEngine({ isModalOpen = false, onCloseModal } = {}) {
       // Full viewport width and height
       const w = window.innerWidth || document.documentElement.clientWidth;
       const h = window.innerHeight || document.documentElement.clientHeight;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const isLowQuality = storage.getSettings().particlesQuality === 'low';
+      const dpr = (isLowQuality || w * h > 950000) ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
 
       canvas.width = Math.floor(w * dpr);
       canvas.height = Math.floor(h * dpr);

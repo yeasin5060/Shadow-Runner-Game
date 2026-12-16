@@ -287,20 +287,15 @@ export class Obstacle {
       }
 
       case 'drone': {
-        // Conical Searching Spotlight Beam onto ground
-        ctx.save();
+        // Conical Searching Spotlight Beam onto ground (flat alpha, zero per-frame gradient alloc)
         const beamSweep = Math.sin(this.animTimer * 3.5) * 24;
-        const spotlight = ctx.createLinearGradient(ox + ow / 2, oy + oh / 2, ox + ow / 2 + beamSweep, this.groundY);
-        spotlight.addColorStop(0, 'rgba(239, 68, 68, 0.22)');
-        spotlight.addColorStop(1, 'transparent');
-        ctx.fillStyle = spotlight;
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.12)';
         ctx.beginPath();
         ctx.moveTo(ox + ow / 2, oy + oh / 2);
         ctx.lineTo(ox + ow / 2 - 38 + beamSweep, this.groundY);
         ctx.lineTo(ox + ow / 2 + 38 + beamSweep, this.groundY);
         ctx.closePath();
         ctx.fill();
-        ctx.restore();
 
         // Shadow Recon Drone
         ctx.fillStyle = '#111222';

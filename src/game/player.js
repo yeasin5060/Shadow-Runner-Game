@@ -23,9 +23,9 @@ export class Player {
     this.x = Math.max(50, Math.min(130, Math.floor(canvasWidth * 0.16)));
     this.y = groundY - this.height;
     this.vy = 0;
-    this.gravity = 0.82;
-    this.jumpForce = -14.6;
-    this.doubleJumpForce = -13.0;
+    this.gravity = 0.90;
+    this.jumpForce = -15.4;
+    this.doubleJumpForce = -13.8;
 
     // State & Input Responsiveness
     this.isGrounded = true;

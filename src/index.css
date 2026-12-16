@@ -38,6 +38,13 @@
   box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.6);
 }
 
+/* Lightweight GPU-friendly HUD panel (no live per-frame backdrop-blur over 60fps canvas) */
+.hud-panel {
+  background: rgba(11, 12, 24, 0.86);
+  border: 1px solid rgba(168, 85, 247, 0.25);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+}
+
 .glass-panel-glow {
   background: rgba(18, 16, 36, 0.85);
   backdrop-filter: blur(20px);
