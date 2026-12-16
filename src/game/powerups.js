@@ -158,7 +158,7 @@ export class PowerupManager {
     const keys = Object.keys(POWERUP_TYPES);
     const selectedKey = keys[Math.floor(Math.random() * keys.length)];
     const type = POWERUP_TYPES[selectedKey];
-    
+
     // Spawn floating at a nice jumpable height
     const floatHeights = [groundY - 120, groundY - 75, groundY - 160];
     const y = floatHeights[Math.floor(Math.random() * floatHeights.length)];
