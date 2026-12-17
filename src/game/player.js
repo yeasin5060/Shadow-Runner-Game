@@ -47,9 +47,13 @@ export class Player {
     this.bodyAngle = 0;
     this.idleTimer = 0;
 
+    // Smooth Biomechanical Pose Blending (no sudden snaps on takeoff/landing)
+    this.airBlend = 0; // 0 = grounded stride, 1 = airborne pose
+    this.landingDip = 0; // Smooth knee-absorb compression on landing
+
     // Procedural Running Stride Cycle
     this.animTimer = 0;
-    this.runSpeed = 16;
+    this.runSpeed = 14;
     this.ghostTrails = [];
 
     // Realistic Dual-Tail Flowing Cloth Scarf Simulation
@@ -194,19 +198,27 @@ export class Player {
       }
     }
 
-    // Elastic spring recovery for Squash & Stretch
-    const springFactor = Math.min(1, 14 * dt);
+    // Elastic spring recovery for Squash & Stretch & Landing Dip
+    const springFactor = Math.min(1, 15 * dt);
     this.scaleX += (1.0 - this.scaleX) * springFactor;
     this.scaleY += (1.0 - this.scaleY) * springFactor;
+    this.landingDip += (0 - this.landingDip) * Math.min(1, 12 * dt);
 
-    // Physics & Vertical Movement (frame-rate independent)
+    // Smooth grounded <-> airborne pose blend
+    const targetAir = this.isGrounded ? 0 : 1;
+    this.airBlend += (targetAir - this.airBlend) * Math.min(1, 16 * dt);
+
+    // Physics & Vertical Movement (midpoint Verlet integration + silky apex hang)
     if (!this.isGrounded) {
-      this.vy += this.gravity * frameScale;
-      this.y += this.vy * frameScale;
+      const apexFactor = (!this.isSlamming && Math.abs(this.vy) < 3.0) ? 0.78 : 1.0;
+      const oldVy = this.vy;
+      this.vy += this.gravity * apexFactor * frameScale;
+      this.y += ((oldVy + this.vy) * 0.5) * frameScale;
 
-      // Mid-air body angle when not flipping
+      // Smooth mid-air body tilt when not flipping
       if (!this.isFlipping) {
-        this.bodyAngle = Math.min(Math.max(this.vy * 0.025, -0.22), 0.28);
+        const targetTilt = Math.min(Math.max(this.vy * 0.022, -0.22), 0.26);
+        this.bodyAngle += (targetTilt - this.bodyAngle) * Math.min(1, 14 * dt);
       }
 
       // Landing check
@@ -221,9 +233,10 @@ export class Player {
         this.isFlipping = false;
         this.flipAngle = 0;
 
-        // Landing Impact Cushion (Squash)
-        this.scaleX = wasSlamming ? 1.38 : 1.22;
-        this.scaleY = wasSlamming ? 0.65 : 0.78;
+        // Smooth Landing Impact Cushion (Squash + Knee Absorb Dip)
+        this.scaleX = wasSlamming ? 1.32 : 1.16;
+        this.scaleY = wasSlamming ? 0.70 : 0.84;
+        this.landingDip = wasSlamming ? 6.5 : 3.2;
 
         if (wasSlamming) {
           sound.playSlam();
@@ -237,11 +250,12 @@ export class Player {
     } else {
       // Ground Running
       this.y = this.groundY - this.height;
-      this.coyoteTimer = 0.08;
-      this.bodyAngle = 0.09 + Math.min(gameSpeed * 0.012, 0.16);
+      this.coyoteTimer = 0.085;
+      const targetRunTilt = this.isSliding ? 0 : (0.08 + Math.min(gameSpeed * 0.011, 0.15));
+      this.bodyAngle += (targetRunTilt - this.bodyAngle) * Math.min(1, 16 * dt);
 
-      // Advance running stride cycle
-      this.runSpeed = 12 + gameSpeed * 0.8;
+      // Smooth running stride cycle synced to speed
+      this.runSpeed = 11.5 + gameSpeed * 0.68;
       this.animTimer += dt * this.runSpeed;
 
       // Footstep dust when front foot strikes the ground
@@ -644,29 +658,56 @@ export class Player {
     ctx.restore();
   }
 
-  // Draw Realistic Articulated Cyber Shinobi with Olympic Sprint Biomechanics & Stride Bounce
+  // Draw Realistic Articulated Cyber Shinobi with Smooth Olympic Sprint Biomechanics
   drawArticulatedShinobi(ctx, hw, hh, skinColor, accentColor) {
     const isMoving = this.animTimer > 0;
     const phase = isMoving ? this.animTimer : 0;
     const idleBreathing = Math.sin(this.idleTimer * 2.6) * 1.2;
+    const air = this.airBlend;
+    const groundWeight = 1 - air;
 
-    // Biomechanical Sprint Vertical Oscillation (দৌড়ের সময় প্রাকৃতিক উল্লম্ব বাউন্স)
-    const runBounce = (isMoving && this.isGrounded) ? Math.sin(phase * 2) * 3.4 : 0;
+    // Smooth Biomechanical Sprint Vertical Oscillation + Landing Knee Dip
+    const runBounce = (isMoving ? Math.sin(phase * 2 - 0.35) * 2.6 * groundWeight : 0) + this.landingDip;
 
-    // Running Stride Kinematics
+    // Running Stride Kinematics (blended smoothly between grounded sprint & airborne tuck)
     const legL = Math.sin(phase);
     const legR = Math.sin(phase + Math.PI);
-    // Deep knee tuck during recovery swing (পা গুটিয়ে সামনের দিকে নিয়ে আসার গভীর ভাঁজ)
-    const kneeBendL = this.isGrounded ? (isMoving ? Math.max(0, -Math.cos(phase)) * 42 : 12) : 22;
-    const kneeBendR = this.isGrounded ? (isMoving ? Math.max(0, -Math.cos(phase + Math.PI)) * 42 : 12) : 22;
+    // Smooth cosine knee flexion curve (no sharp kinks)
+    const smoothKneeL = isMoving ? ((1 - Math.cos(phase + 0.4)) * 0.5) * 44 : 12;
+    const smoothKneeR = isMoving ? ((1 - Math.cos(phase + Math.PI + 0.4)) * 0.5) * 44 : 12;
+    const airKneeL = this.vy < 0 ? 34 : 20;
+    const airKneeR = this.vy < 0 ? 22 : 28;
+    const kneeBendL = smoothKneeL * groundWeight + airKneeL * air;
+    const kneeBendR = smoothKneeR * groundWeight + airKneeR * air;
+
+    // Smooth back arm (counter-phase to back leg)
+    ctx.save();
+    const backArmSwing = (isMoving ? -legL * 0.72 : 0.15) * groundWeight + (-0.35) * air;
+    const backShX = -2;
+    const backShY = -hh + 20 + (isMoving ? runBounce * 0.85 : idleBreathing);
+    const backElbX = backShX + Math.sin(backArmSwing) * 11;
+    const backElbY = backShY + Math.cos(backArmSwing) * 11;
+    const backHandX = backElbX + Math.sin(backArmSwing - 0.4) * 10;
+    const backHandY = backElbY + Math.cos(backArmSwing - 0.4) * 10;
+    ctx.beginPath();
+    ctx.moveTo(backShX, backShY);
+    ctx.lineTo(backElbX, backElbY);
+    ctx.lineTo(backHandX, backHandY);
+    ctx.lineWidth = 4.2;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#090915';
+    ctx.stroke();
+    ctx.restore();
 
     // ==========================================
-    // A. BACK LEG (Left Leg - Dynamic Push-Off & Recovery Swing)
+    // A. BACK LEG (Left Leg - Smooth Push-Off & Recovery Swing)
     // ==========================================
     ctx.save();
     const hipLX = -4;
     const hipLY = 4 + (isMoving ? runBounce : idleBreathing * 0.4);
-    const thighAngleL = this.isGrounded ? (isMoving ? legL * 0.82 : -0.15) : -0.32;
+    const runThighL = isMoving ? legL * 0.80 : -0.15;
+    const airThighL = this.vy < 0 ? -0.38 : -0.18;
+    const thighAngleL = runThighL * groundWeight + airThighL * air;
     const kneeLX = hipLX + Math.sin(thighAngleL) * 16;
     const kneeLY = hipLY + Math.cos(thighAngleL) * 16;
 
@@ -693,8 +734,8 @@ export class Player {
     ctx.strokeStyle = '#06060e';
     ctx.stroke();
 
-    // Back Tabi Boot with Dynamic Toe Angle
-    const footTiltL = legL > 0 ? 0.35 : -0.25;
+    // Back Tabi Boot with Continuous Smooth Ankle Roll (no snap)
+    const footTiltL = (legL * 0.32 - 0.05) * groundWeight + (this.vy < 0 ? 0.28 : -0.15) * air;
     ctx.fillStyle = '#05050a';
     ctx.beginPath();
     ctx.ellipse(footLX + 3, footLY + 1, 6.5, 3.2, footTiltL, 0, Math.PI * 2);
@@ -791,12 +832,14 @@ export class Player {
     ctx.fillRect(hw - 15, torsoY + 21.5, 4, 4);
 
     // ==========================================
-    // D. FRONT LEG (Right Leg - Ground Strike & High Knee Drive)
+    // D. FRONT LEG (Right Leg - Smooth Ground Strike & High Knee Drive)
     // ==========================================
     ctx.save();
     const hipRX = 4;
     const hipRY = 4 + (isMoving ? runBounce : idleBreathing * 0.4);
-    const thighAngleR = this.isGrounded ? (isMoving ? legR * 0.82 : 0.18) : 0.42;
+    const runThighR = isMoving ? legR * 0.80 : 0.18;
+    const airThighR = this.vy < 0 ? 0.46 : 0.24;
+    const thighAngleR = runThighR * groundWeight + airThighR * air;
     const kneeRX = hipRX + Math.sin(thighAngleR) * 16;
     const kneeRY = hipRY + Math.cos(thighAngleR) * 16;
 
@@ -836,8 +879,8 @@ export class Player {
     ctx.lineTo(footRX, footRY);
     ctx.stroke();
 
-    // Split-Toe Ninja Tabi Boot with High-Traction Carbon Sole
-    const footTiltR = legR > 0 ? 0.35 : -0.25;
+    // Split-Toe Ninja Tabi Boot with Smooth Continuous Ankle Roll
+    const footTiltR = (legR * 0.32 - 0.05) * groundWeight + (this.vy < 0 ? 0.25 : -0.15) * air;
     ctx.fillStyle = '#06060c';
     ctx.beginPath();
     ctx.ellipse(footRX + 4, footRY + 1.5, 7.5, 3.6, footTiltR, 0, Math.PI * 2);
@@ -874,15 +917,13 @@ export class Player {
     ctx.closePath();
     ctx.fill();
 
-    // 2. Metallic Shinobi Forehead Protector Plate (Hitai-ate - হিটাই-আতে প্লেট)
-    const plateGrad = ctx.createLinearGradient(headX - 5, headY - 8, headX + 10, headY - 3);
-    plateGrad.addColorStop(0, '#334155');
-    plateGrad.addColorStop(0.5, '#64748b');
-    plateGrad.addColorStop(1, '#1e293b');
-    ctx.fillStyle = plateGrad;
+    // 2. Metallic Shinobi Forehead Protector Plate (Hitai-ate)
+    ctx.fillStyle = '#475569';
     ctx.beginPath();
     ctx.roundRect(headX - 2, headY - 8, 12, 5, 1.5);
     ctx.fill();
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(headX - 1, headY - 8, 10, 1.5);
 
     // Plate Corner Metal Rivets
     ctx.fillStyle = '#94a3b8';
@@ -908,7 +949,9 @@ export class Player {
     // F. FRONT ARM & CYBER KUNAI / COMBAT STANCE
     // ==========================================
     ctx.save();
-    const armSwing = this.isGrounded ? (isMoving ? -legR * 0.8 : -0.2) : 0.25;
+    const runArmSwing = isMoving ? -legR * 0.78 : -0.2;
+    const airArmSwing = this.vy < 0 ? 0.32 : 0.14;
+    const armSwing = runArmSwing * groundWeight + airArmSwing * air;
     const shoulderX = 2;
     const shoulderY = -hh + 20 + (isMoving ? runBounce * 0.85 : idleBreathing);
     const elbowX = shoulderX + Math.sin(armSwing) * 12;

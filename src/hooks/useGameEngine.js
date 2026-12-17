@@ -440,8 +440,8 @@ export function useGameEngine({ isModalOpen = false, onCloseModal } = {}) {
   const triggerJump = useCallback(() => {
     if (gameState !== 'PLAYING') return;
     const now = performance.now();
-    // Guard against duplicate synthetic browser touch/click events (< 110ms)
-    if (now - lastJumpTimeRef.current < 110) {
+    // Guard only against duplicate synthetic browser touch/click events (< 45ms)
+    if (now - lastJumpTimeRef.current < 45) {
       return;
     }
     lastJumpTimeRef.current = now;
@@ -449,9 +449,9 @@ export function useGameEngine({ isModalOpen = false, onCloseModal } = {}) {
     const engine = engineRef.current;
     if (engine.player) {
       const jumped = engine.player.jump(engine.particles);
-      if (!jumped && !engine.player.isGrounded && engine.player.canDoubleJump) {
-        // Buffer input for 160ms so landing triggers jump on frame 0
-        engine.jumpBuffer = 0.16;
+      if (!jumped && !engine.player.isGrounded) {
+        // Buffer input for 180ms so landing triggers jump cleanly on frame 0
+        engine.jumpBuffer = 0.18;
       }
     }
   }, [gameState]);
